@@ -1,0 +1,36 @@
+# Checks that find bugs; style is clang-format's job.
+#
+#   Validate:  clang-tidy --verify-config
+#   Run:       cmake --workflow --preset tidy
+#
+# Disabled:
+#   bugprone-easily-swappable-parameters
+#       flags every function with two numbers beside each other.
+#   bugprone-random-generator-seed (cert-msc32-c, cert-msc51-cpp)
+#       the random numbers of a test must be the same every time.
+#   bugprone-throwing-static-initialization (cert-err58-cpp)
+#       flags the constants of tests and the texts of the window. The libraries have no globals.
+#   performance-enum-size
+#       no enum is stored often enough for its size to matter.
+Checks: >
+  -*,
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  concurrency-*,
+  performance-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-random-generator-seed,
+  -cert-msc32-c,
+  -cert-msc51-cpp,
+  -bugprone-throwing-static-initialization,
+  -cert-err58-cpp,
+  -performance-enum-size
+CheckOptions:
+  # An exception that leaves main ends the program with its message, which is what is wanted.
+  bugprone-exception-escape.CheckMain: false
+  # value() checks the optional itself.
+  bugprone-unchecked-optional-access.IgnoreValueCalls: true
+WarningsAsErrors: '*'
+HeaderFilterRegex: '/(magarray|apps|tests)/[^/]*(/[^/]*)?\.hpp$'
+SystemHeaders: false
