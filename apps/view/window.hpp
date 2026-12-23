@@ -27,6 +27,9 @@ public:
     /// `path` names the recording that `player` plays.
     Window(Player player, const QString& path, double microtesla_per_count);
 
+    /// Shows another recording.
+    void set_recording(Player player, const QString& path);
+
     void set_dark(bool dark);
     void set_look(std::size_t index);  ///< of looks()
     void select(std::size_t sensor);
@@ -40,8 +43,10 @@ private:
     void add_keys();
 
     // The recording and the moment
+    void ask_for_recording();
     void show_recording(const QString& path);
     void show_board();
+    void list_boards();
     void show_overview();
     void set_default_zero();
     void tick();
@@ -70,6 +75,7 @@ private:
     std::chrono::steady_clock::time_point last_tick_ = std::chrono::steady_clock::now();
 
     QLabel* title_ = nullptr;
+    QComboBox* boards_ = nullptr;
     QButtonGroup* looks_ = nullptr;
     BoardView* board_view_ = nullptr;
     QLabel* sensor_ = nullptr;

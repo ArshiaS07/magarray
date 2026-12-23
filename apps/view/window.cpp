@@ -6,9 +6,11 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QComboBox>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QShortcut>
 #include <QVBoxLayout>
@@ -96,6 +98,19 @@ QWidget* Window::build_header() {
     title_ = new QLabel(header);
     title_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     layout->addWidget(title_, 1);
+
+    boards_ = new QComboBox(header);
+    boards_->setObjectName("boards");
+    boards_->setFocusPolicy(Qt::NoFocus);
+    connect(boards_, &QComboBox::activated, this, [this](int index) {
+        player_.choose_board(static_cast<std::uint8_t>(boards_->itemData(index).toUInt()));
+        show_board();
+    });
+    layout->addWidget(boards_);
+
+    auto* open = new_button("Open…", "Another recording", QKeySequence::Open, header);
+    connect(open, &QPushButton::clicked, this, &Window::ask_for_recording);
+    layout->addWidget(open);
     return header;
 }
 
@@ -198,6 +213,27 @@ void Window::add_keys() {
 
 // --------------------------------------------------------------------- the recording and the moment
 
+void Window::ask_for_recording() {
+    const QString path =
+        QFileDialog::getOpenFileName(this, "Open a recording", {}, "Recordings (*.bsr)");
+    if (path.isEmpty()) {
+        return;
+    }
+    auto recording = Recording::open(path.toStdString());
+    if (!recording) {
+        QMessageBox::warning(this, "magarray-view", QString::fromStdString(recording.error()));
+        return;
+    }
+    Player player(std::move(*recording));
+    player.play();
+    set_recording(std::move(player), path);
+}
+
+void Window::set_recording(Player player, const QString& path) {
+    player_ = std::move(player);
+    show_recording(path);
+}
+
 void Window::show_recording(const QString& path) {
     const RawFileReader& recording = player_.recording().file();
     const auto started = std::chrono::floor<std::chrono::seconds>(recording.started_at());
@@ -208,7 +244,17 @@ void Window::show_recording(const QString& path) {
                              file.path() == "." ? "" : "in " + file.path().toHtmlEscaped()));
     title_->setToolTip(QString::fromStdString(recording.note()).toHtmlEscaped());
     setWindowTitle(file.fileName() + " – magarray-view");
+    list_boards();
     show_board();
+}
+
+void Window::list_boards() {
+    boards_->clear();
+    for (const auto& [id, scans] : player_.recording().boards()) {
+        boards_->addItem(QString("Board %1").arg(id), id);
+    }
+    boards_->setCurrentIndex(boards_->findData(player_.board().value_or(0)));
+    boards_->setVisible(boards_->count() > 1);
 }
 
 /// Begins afresh with the board that the player has chosen.
@@ -251,6 +297,9 @@ void Window::tick() {
 }
 
 void Window::take_new_data() {
+    if (boards_->count() < std::ssize(player_.recording().boards())) {
+        list_boards();
+    }
     if (!own_zero_ && inspector_.zero_time() < player_.start() + kDefaultZero) {
         set_default_zero();
     }

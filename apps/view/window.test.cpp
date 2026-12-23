@@ -9,6 +9,7 @@
 #include <tests/files.hpp>
 
 #include <QApplication>
+#include <QComboBox>
 #include <QImage>
 #include <QLabel>
 #include <QPushButton>
@@ -102,6 +103,14 @@ TEST(Window, SaysWhenBytesAreNoScans) {
     }
 }
 
+TEST(Window, BeginsAfreshWithAnotherRecording) {
+    Window fresh(player_of(kNoBoard), kNoBoard, kScale);
+    Window window(player_of(kBoard, 2s), kBoard, kScale);
+    press(window, Qt::Key_Z);
+    window.set_recording(player_of(kNoBoard), kNoBoard);
+    expect_picture(window, picture_of(fresh));
+}
+
 TEST(Window, FollowsAGrowingFile) {
     const TemporaryFile file;
     auto writer = RawFileWriter::create(file.path(), "{}").value();
@@ -111,16 +120,24 @@ TEST(Window, FollowsAGrowingFile) {
     Window window(std::move(player), path, kScale);
     EXPECT_THAT(text_of(window), HasSubstr("Nothing has arrived yet"));
 
-    const auto add_scan = [&](Time::duration at) {
-        ASSERT_TRUE(writer.write({.arrival = Time(100s) + at, .bytes = scan(0, {})}));
+    const auto add_scan = [&](Time::duration at, int board) {
+        ASSERT_TRUE(writer.write({.arrival = Time(100s) + at, .bytes = scan(0, {}, board)}));
     };
     const auto comes = [&window](const std::string& text) {
         return QTest::qWaitFor([&] { return text_of(window).contains(text); });
     };
-    add_scan(0s);
+    add_scan(0s, 1);
     EXPECT_TRUE(comes("whole recording: 1 scans")) << text_of(window);
-    add_scan(1s);
+    add_scan(1s, 1);
     EXPECT_TRUE(comes("whole recording: 2 scans")) << text_of(window);
+
+    // A second board joins. The window offers it and stays with the first.
+    window.show();
+    const auto* boards = window.findChild<QComboBox*>("boards");
+    EXPECT_FALSE(boards->isVisible());
+    add_scan(2s, 0);
+    EXPECT_TRUE(QTest::qWaitFor([&] { return boards->isVisible(); }));
+    EXPECT_EQ(boards->currentText(), "Board 1");
 }
 
 }  // namespace
