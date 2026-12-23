@@ -6,6 +6,7 @@
 #include "looks.hpp"
 #include "player.hpp"
 #include "plot.hpp"
+#include "sensor_table.hpp"
 #include "theme.hpp"
 #include "timeline.hpp"
 
@@ -19,6 +20,7 @@ class QButtonGroup;
 class QComboBox;
 class QLabel;
 class QPushButton;
+class QStackedWidget;
 
 class Window : public QMainWindow {
     Q_OBJECT
@@ -77,7 +79,9 @@ private:
     QLabel* title_ = nullptr;
     QComboBox* boards_ = nullptr;
     QButtonGroup* looks_ = nullptr;
+    QStackedWidget* pages_ = nullptr;
     BoardView* board_view_ = nullptr;
+    SensorTable* table_ = nullptr;
     QLabel* sensor_ = nullptr;
     Plot* axes_plot_ = nullptr;
     Plot* sensors_plot_ = nullptr;

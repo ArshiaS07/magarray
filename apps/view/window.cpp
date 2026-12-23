@@ -13,6 +13,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QShortcut>
+#include <QStackedWidget>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -38,8 +39,11 @@ QString style_sheet(const Theme& theme) {
         QPushButton:hover { border-color: %4; }
         QPushButton:checked { background: %4; color: white; border-color: %4; }
         QToolTip { background: %1; color: %2; border: 1px solid %3; padding: 4px; }
+        QTableWidget { border: 1px solid %3; gridline-color: %5; }
+        QHeaderView::section { background: %1; color: %6; border: 0; padding: 4px; }
     )")
-        .arg(theme.surface.name(), theme.ink.name(), theme.axis.name(), theme.axes[0].name());
+        .arg(theme.surface.name(), theme.ink.name(), theme.axis.name(), theme.axes[0].name(),
+             theme.grid.name(), theme.muted.name());
 }
 
 QPushButton* new_button(const QString& text, const QString& hint, const QKeySequence& key,
@@ -111,6 +115,19 @@ QWidget* Window::build_header() {
     auto* open = new_button("Open…", "Another recording", QKeySequence::Open, header);
     connect(open, &QPushButton::clicked, this, &Window::ask_for_recording);
     layout->addWidget(open);
+    auto* table = new_button("Table", "All numbers of all sensors", Qt::Key_T, header);
+    table->setCheckable(true);
+    connect(table, &QPushButton::clicked, this, [this](bool on) {
+        pages_->setCurrentWidget(on ? static_cast<QWidget*>(table_) : board_view_);
+        refresh();
+    });
+    layout->addWidget(table);
+    auto* turn = new_button("Turn", "Turn the drawing by a quarter", Qt::Key_R, header);
+    connect(turn, &QPushButton::clicked, this, [this] { board_view_->turn(); });
+    layout->addWidget(turn);
+    auto* colors = new_button("Light / dark", "The colors of the window", Qt::Key_D, header);
+    connect(colors, &QPushButton::clicked, this, [this] { set_dark(!dark_); });
+    layout->addWidget(colors);
     return header;
 }
 
@@ -142,7 +159,12 @@ QWidget* Window::build_board() {
 
     board_view_ = new BoardView(left);
     connect(board_view_, &BoardView::selected, this, &Window::select);
-    layout->addWidget(board_view_, 1);
+    table_ = new SensorTable(left);
+    connect(table_, &SensorTable::selected, this, &Window::select);
+    pages_ = new QStackedWidget(left);
+    pages_->addWidget(board_view_);
+    pages_->addWidget(table_);
+    layout->addWidget(pages_, 1);
     return left;
 }
 
@@ -332,12 +354,16 @@ void Window::set_look(std::size_t index) {
 void Window::select(std::size_t sensor) {
     selected_ = sensor;
     board_view_->select(sensor);
+    table_->select(sensor);
     refresh();
 }
 
 void Window::refresh() {
     const auto values = inspector_.at(player_.scans(), player_.now());
     board_view_->set_values(values, notice());
+    if (pages_->currentWidget() == table_) {
+        table_->set_values(values);
+    }
     sensor_->setText(sensor_text(values, selected_, theme()));
     findings_->setText(findings_text(values, theme()));
     show_axes();

@@ -77,9 +77,9 @@ TEST(Window, ShowsARecording) {
 TEST(Window, EveryKeyWorks) {
     Window window(player_of(kBoard, 1s), kBoard, kScale);
     QImage last = picture_of(window);
-    for (const Qt::Key key :
-         {Qt::Key_2, Qt::Key_3, Qt::Key_4, Qt::Key_5, Qt::Key_1, Qt::Key_Home, Qt::Key_Right,
-          Qt::Key_Z, Qt::Key_Left, Qt::Key_PageDown, Qt::Key_PageUp, Qt::Key_End}) {
+    for (const Qt::Key key : {Qt::Key_2, Qt::Key_3, Qt::Key_4, Qt::Key_5, Qt::Key_1, Qt::Key_D,
+                              Qt::Key_R, Qt::Key_T, Qt::Key_Home, Qt::Key_Right, Qt::Key_Z,
+                              Qt::Key_Left, Qt::Key_PageDown, Qt::Key_PageUp, Qt::Key_End}) {
         press(window, key);
         const QImage now = picture_of(window);
         EXPECT_FALSE(now == last) << "key " << QKeySequence(key).toString().toStdString();
@@ -98,7 +98,8 @@ TEST(Window, PlaysAndStopsAtTheEnd) {
 TEST(Window, SaysWhenBytesAreNoScans) {
     Window window(player_of(kNoBoard), kNoBoard, kScale);
     EXPECT_THAT(text_of(window), HasSubstr("no messages of a board"));
-    for (const Qt::Key key : {Qt::Key_Z, Qt::Key_Space, Qt::Key_Left, Qt::Key_End, Qt::Key_4}) {
+    for (const Qt::Key key :
+         {Qt::Key_Z, Qt::Key_Space, Qt::Key_Left, Qt::Key_End, Qt::Key_T, Qt::Key_4}) {
         press(window, key);
     }
 }
