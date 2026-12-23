@@ -1,10 +1,12 @@
-add_library(magarray_view STATIC inspector.cpp player.cpp)
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+
+add_library(magarray_view STATIC inspector.cpp player.cpp traces.cpp)
 target_link_libraries(magarray_view
-    PUBLIC magarray_recording magarray::monitor
+    PUBLIC magarray_recording magarray::monitor Qt6::Widgets
     PRIVATE magarray_options)
 
 if(MAGARRAY_BUILD_TESTS)
-    add_executable(magarray_view_test inspector.test.cpp player.test.cpp)
+    add_executable(magarray_view_test inspector.test.cpp player.test.cpp traces.test.cpp)
     target_link_libraries(magarray_view_test PRIVATE
         magarray_view magarray_options GTest::gmock_main)
     gtest_discover_tests(magarray_view_test)
