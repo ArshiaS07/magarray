@@ -30,6 +30,9 @@ an open line: the board has no power, or a wire is loose.
 
 `--port PATH` takes another port than the CP2102 adapter of the central board.
 
+If the recorder ends at once with `Input/output error`, the adapter does not answer the computer. Unplug it and plug it
+in again, or run `usbreset 10c4:ea60` (package usbutils), which does the same.
+
 ### How late the arrival times are
 
 A thread waits for the bytes and wakes the program, which reads them and then takes the time. Measured with 800 messages
