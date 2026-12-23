@@ -8,9 +8,10 @@
 #include <expected>
 #include <memory>
 #include <string>
+#include <vector>
 
-/// An open port. A thread of its own takes the bytes as they come and keeps up to kLargestChunk of
-/// them, so the program may be busy for seconds.
+/// An open port. A thread of its own takes the bytes as they come, with the time, and keeps them
+/// until they are read. The times therefore do not depend on what the program is doing.
 class SerialPort {
 public:
     /// 8 data bits, no parity, 1 stop bit. The error says why the port cannot be used.
@@ -20,9 +21,11 @@ public:
     SerialPort& operator=(SerialPort&&) noexcept;
     ~SerialPort();
 
-    /// What has arrived since the last call. Waits for it, for `patience` at most, and may return
-    /// without any bytes. The error says that the port is lost.
-    std::expected<magarray::Chunk, std::string> read(std::chrono::milliseconds patience);
+    /// What has arrived since the last call, in order. Waits for it, for `patience` at most, and
+    /// returns no chunk if nothing came. The error says that the port is lost; everything that
+    /// arrived before has been returned by then.
+    std::expected<std::vector<magarray::Chunk>, std::string>
+    read(std::chrono::milliseconds patience);
 
     /// Whether bytes are missing, because the adapter or the computer was too slow.
     bool has_lost_bytes() const;

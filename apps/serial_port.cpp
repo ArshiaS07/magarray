@@ -4,9 +4,10 @@
 #include <pl_serial_posix.h>
 
 #include <array>
+#include <condition_variable>
 #include <cstddef>
 #include <format>
-#include <semaphore>
+#include <mutex>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -26,14 +27,33 @@ struct SerialPort::Connection {
     Connection(const Connection&) = delete;
     Connection& operator=(const Connection&) = delete;
 
+    bool is_lost() const { return pl_serial_fault(&port) != PL_SERIAL_OK; }
     std::string error() const { return std::generic_category().message(device.error); }
+
+    /// The port's thread calls this when bytes have arrived and when the port is lost.
+    void take_bytes() {
+        Chunk chunk{.arrival = {}, .bytes = std::vector<std::byte>(pl_serial_rx_count(&port))};
+        pl_serial_read(&port, chunk.bytes.data(), chunk.bytes.size());
+        // After the read, so that no byte gets a time before its arrival.
+        chunk.arrival = std::chrono::steady_clock::now();
+        {
+            const std::scoped_lock lock(mutex);
+            if (!chunk.bytes.empty()) {
+                arrived.push_back(std::move(chunk));
+            }
+        }
+        news.notify_one();
+    }
 
     std::vector<std::uint8_t> received = std::vector<std::uint8_t>(kLargestChunk);
     std::array<std::uint8_t, 1> to_send{};  // never used, but the port wants a place for it
-    std::counting_semaphore<> events{0};    // one for every call of the port
     pl_serial_posix_t device{};
     pl_serial_port_t port{};
     bool opened = false;
+
+    std::mutex mutex;              // for `arrived`, which two threads use
+    std::condition_variable news;  // bytes have arrived, or the port is lost
+    std::vector<Chunk> arrived;
 };
 
 SerialPort::SerialPort(std::unique_ptr<Connection> connection)
@@ -61,10 +81,10 @@ std::expected<SerialPort, std::string> SerialPort::open(const std::string& path,
     pl_serial_lines_set(&c->port, PL_SERIAL_LINE_DTR | PL_SERIAL_LINE_RTS, 0);
     pl_serial_callback_set(
         &c->port, PL_SERIAL_EVENT_RX | PL_SERIAL_EVENT_FAULT,
-        [](void* events, std::uint32_t) {
-            static_cast<std::counting_semaphore<>*>(events)->release();
+        [](void* connection, std::uint32_t) noexcept {
+            static_cast<Connection*>(connection)->take_bytes();
         },
-        &c->events);
+        c.get());
 
     const pl_serial_config_t config{.baud = baud,
                                     .data_bits = 8,
@@ -79,22 +99,19 @@ std::expected<SerialPort, std::string> SerialPort::open(const std::string& path,
     return SerialPort(std::move(c));
 }
 
-std::expected<Chunk, std::string> SerialPort::read(std::chrono::milliseconds patience) {
-    pl_serial_port_t& port = connection_->port;
-    static_cast<void>(connection_->events.try_acquire_for(patience));
-    Chunk chunk{.arrival = {}, .bytes = std::vector<std::byte>(pl_serial_rx_count(&port))};
-    pl_serial_read(&port, chunk.bytes.data(), chunk.bytes.size());
-    // Not taken earlier, in the callback: it cannot know which bytes are there by now, and no byte
-    // may get a time before its arrival.
-    chunk.arrival = std::chrono::steady_clock::now();
-    if (chunk.bytes.empty() && pl_serial_fault(&port) != PL_SERIAL_OK) {
-        return std::unexpected(std::format("the port is lost: {}", connection_->error()));
+std::expected<std::vector<Chunk>, std::string>
+SerialPort::read(std::chrono::milliseconds patience) {
+    Connection& c = *connection_;
+    std::unique_lock lock(c.mutex);
+    c.news.wait_for(lock, patience, [&] { return !c.arrived.empty() || c.is_lost(); });
+    if (c.arrived.empty() && c.is_lost()) {
+        return std::unexpected(std::format("the port is lost: {}", c.error()));
     }
-    return chunk;
+    return std::exchange(c.arrived, {});
 }
 
 bool SerialPort::has_lost_bytes() const {
     pl_serial_stats_t stats;
     pl_serial_stats(&connection_->port, &stats);
-    return stats.count[PL_SERIAL_COUNT_OVERRUN] != 0 || stats.count[PL_SERIAL_COUNT_RX_FULL] != 0;
+    return stats.count[PL_SERIAL_COUNT_OVERRUN] != 0;
 }

@@ -91,25 +91,26 @@ Outcome record(SerialPort& port, RawFileWriter& file, Seconds length) {
     Time shown = start;  // when the line below was written last, and with how many bytes
     std::uint64_t shown_bytes = 0;
     while (stop_requested == 0 && outcome.length < length) {
-        const auto chunk = port.read(100ms);
-        if (!chunk) {
-            outcome.error = chunk.error();
-            break;
+        const auto chunks = port.read(100ms);
+        if (!chunks) {
+            outcome.error = chunks.error();
+            return outcome;
         }
-        if (!chunk->bytes.empty()) {
-            if (const auto written = file.write(*chunk); !written) {
+        for (const Chunk& chunk : *chunks) {
+            if (const auto written = file.write(chunk); !written) {
                 outcome.error = written.error();
-                break;
+                return outcome;
             }
+            outcome.bytes += chunk.bytes.size();
         }
-        outcome.bytes += chunk->bytes.size();
-        outcome.length = chunk->arrival - start;
-        if (const Seconds since = chunk->arrival - shown; since >= 1s) {
+        const Time now = std::chrono::steady_clock::now();
+        outcome.length = now - start;
+        if (const Seconds since = now - shown; since >= 1s) {
             const auto rate = static_cast<double>(outcome.bytes - shown_bytes) / since.count();
             std::print(stderr, "\r{:6.0f} s {:8} kB {:6.1f} kB/s{}", outcome.length.count(),
                        outcome.bytes / 1000, rate / 1000,
                        port.has_lost_bytes() ? "   bytes were lost" : "");
-            shown = chunk->arrival;
+            shown = now;
             shown_bytes = outcome.bytes;
         }
     }

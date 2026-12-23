@@ -10,3 +10,10 @@ target_link_libraries(magarray_serial_port
 add_executable(magarray-record record.cpp)
 target_compile_definitions(magarray-record PRIVATE MAGARRAY_VERSION="${PROJECT_VERSION}")
 target_link_libraries(magarray-record PRIVATE magarray_serial_port magarray_options)
+
+if(MAGARRAY_BUILD_TESTS)
+    add_executable(magarray_serial_port_test serial_port.test.cpp)
+    target_link_libraries(magarray_serial_port_test PRIVATE
+        magarray_serial_port magarray_options GTest::gmock_main)
+    gtest_discover_tests(magarray_serial_port_test PROPERTIES TIMEOUT 60)
+endif()
