@@ -3,3 +3,6 @@
 
 # clangd's index
 /.cache/
+
+# Recordings: too large for a repository
+*.bsr
