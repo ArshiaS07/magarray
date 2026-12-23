@@ -5,6 +5,7 @@
 #include "inspector.hpp"
 #include "looks.hpp"
 #include "player.hpp"
+#include "plot.hpp"
 #include "theme.hpp"
 
 #include <QMainWindow>
@@ -38,6 +39,8 @@ private:
 
     // What it shows
     void refresh();
+    void show_axes();
+    void show_changes();
     void show_status();
     QString notice() const;
     const Theme& theme() const { return dark_ ? dark_theme() : light_theme(); }
@@ -54,6 +57,8 @@ private:
     QButtonGroup* looks_ = nullptr;
     BoardView* board_view_ = nullptr;
     QLabel* sensor_ = nullptr;
+    Plot* axes_plot_ = nullptr;
+    Plot* sensors_plot_ = nullptr;
     QLabel* findings_ = nullptr;
     QLabel* status_ = nullptr;
 };

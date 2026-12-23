@@ -1,6 +1,7 @@
 #include "window.hpp"
 
 #include "text.hpp"
+#include "traces.hpp"
 
 #include <QApplication>
 #include <QButtonGroup>
@@ -11,8 +12,11 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <array>
 #include <format>
+#include <ranges>
 #include <utility>
+#include <vector>
 
 using namespace magarray;
 using namespace std::chrono_literals;
@@ -124,11 +128,15 @@ QWidget* Window::build_side() {
     auto* layout = new_layout<QVBoxLayout>(side, 12);
     sensor_ = new QLabel(side);
     layout->addWidget(sensor_);
+    axes_plot_ = new Plot(side);
+    layout->addWidget(axes_plot_, 1);
+    sensors_plot_ = new Plot(side);
+    sensors_plot_->set_title("Change since the zero, all sensors [µT]");
+    layout->addWidget(sensors_plot_, 1);
     findings_ = new QLabel(side);
     connect(findings_, &QLabel::linkActivated, this,
             [this](const QString& sensor) { select(sensor.toUInt()); });
     layout->addWidget(findings_);
-    layout->addStretch(1);
     return side;
 }
 
@@ -165,6 +173,8 @@ void Window::set_dark(bool dark) {
     QApplication::setPalette(qt_palette(theme()));
     setStyleSheet(style_sheet(theme()));
     board_view_->set_theme(theme());
+    axes_plot_->set_theme(theme());
+    sensors_plot_->set_theme(theme());
     refresh();
 }
 
@@ -186,6 +196,8 @@ void Window::refresh() {
     board_view_->set_values(values, notice());
     sensor_->setText(sensor_text(values, selected_, theme()));
     findings_->setText(findings_text(values, theme()));
+    show_axes();
+    show_changes();
     show_status();
 }
 
@@ -198,6 +210,38 @@ QString Window::notice() const {
         return "Bytes arrive, but no messages of a board. Check its wires, ground and power";
     }
     return "The board was not heard at this moment";
+}
+
+void Window::show_axes() {
+    static constexpr std::array kNames{"x", "y", "z"};
+    constexpr double kLeastWidth = 4;  // uT, ten times the noise
+    const Vector zero = look_->as_read ? Vector{} : inspector_.zero()[selected_];
+    auto traces = axes_traces(player_.scans(), player_.now(), inspector_, selected_, zero);
+    const auto line = [](const char* name, const QColor& color, Trace& points) {
+        return Line{.name = name, .color = color, .points = std::move(points)};
+    };
+    auto lines = std::views::zip_transform(line, kNames, theme().axes, traces) |
+                 std::ranges::to<std::vector>();
+    const ValueAxis axis = fitting_axis(lines, kLeastWidth);
+    axes_plot_->set_title(QString("Sensor %1, %2 [µT]")
+                              .arg(selected_)
+                              .arg(look_->as_read ? "field" : "change since the zero"));
+    axes_plot_->show_lines(std::move(lines), axis);
+}
+
+void Window::show_changes() {
+    auto traces = change_traces(player_.scans(), player_.now(), inspector_);
+    const auto line = [this](Trace& points) {
+        return Line{.color = theme().quiet, .points = std::move(points)};
+    };
+    auto lines = traces | std::views::transform(line) | std::ranges::to<std::vector>();
+    lines[selected_].name = QString("sensor %1").arg(selected_);
+    lines[selected_].color = theme().axes[0];
+    std::swap(lines[selected_], lines.back());  // the last one lies on top
+    auto noise = inspector_.zero_noise();
+    std::ranges::sort(noise);
+    sensors_plot_->show_lines(std::move(lines), {.low = 0.1, .high = 1000, .step = 0},
+                              noise[kSensors / 2], "noise of one reading");
 }
 
 void Window::show_status() {
