@@ -15,7 +15,7 @@ Records what a board of 25 magnetometers sends (5 × 5 ST LIS3MDL, 80 scans per 
 Linux, a C++23 compiler (tested with GCC 15 and Clang 21), CMake 3.25, Ninja. On Ubuntu 26.04:
 
 ```
-sudo apt install g++ cmake ninja-build libgtest-dev qt6-base-dev
+sudo apt install g++ cmake ninja-build libgtest-dev libgmock-dev qt6-base-dev
 git submodule update --init --recursive
 cmake --workflow --preset release
 ```
