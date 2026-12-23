@@ -1,10 +1,10 @@
 // magarray-record: stores what the boards send, and when it arrived.
 
+#include "arguments.hpp"
 #include "serial_port.hpp"
 
 #include <magarray/raw_file.hpp>
 
-#include <charconv>
 #include <chrono>
 #include <csignal>
 #include <cstddef>
@@ -12,7 +12,6 @@
 #include <filesystem>
 #include <format>
 #include <limits>
-#include <memory>
 #include <optional>
 #include <print>
 #include <span>
@@ -38,14 +37,6 @@ struct Options {
     std::string port{kPort};
     Seconds length{std::numeric_limits<double>::infinity()};
 };
-
-/// The number that `text` is, if it is one and greater than zero.
-std::optional<double> positive_number(std::string_view text) {
-    double number = 0;  // and still 0 if there is none in the text
-    const char* end = std::to_address(text.end());
-    const char* rest = std::from_chars(std::to_address(text.begin()), end, number).ptr;
-    return rest == end && number > 0 ? std::optional(number) : std::nullopt;
-}
 
 std::optional<Options> parse(std::span<char*> arguments) {
     Options options;
