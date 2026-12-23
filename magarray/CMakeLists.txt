@@ -20,3 +20,5 @@ endfunction()
 # raw_file is a library of its own.
 magarray_add_part(decoder frames.cpp scans.cpp)
 magarray_add_part(raw_file raw_file.cpp)
+magarray_add_part(monitor monitor.cpp)
+target_link_libraries(magarray_monitor PUBLIC magarray::decoder)

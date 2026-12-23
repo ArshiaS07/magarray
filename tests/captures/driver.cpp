@@ -1,5 +1,6 @@
 // Captures from real boards, from the file to the scans.
 
+#include <magarray/monitor.hpp>
 #include <magarray/raw_file.hpp>
 #include <magarray/scans.hpp>
 
@@ -81,6 +82,11 @@ TEST(Captures, BeyondTheRangeANumberChangesItsSign) {
     EXPECT_THAT(std::span(z).subspan(16), Each(Ge(kAmbiguousCount)));
     EXPECT_EQ(z[15], -32742);
     EXPECT_EQ(z[16], -32777 + 65536);
+
+    const auto [sensors, usual_noise] = check_board(scans);
+    for (std::size_t sensor = 0; sensor < kSensors; ++sensor) {
+        EXPECT_EQ(sensors[sensor].state, sensor == 12 ? SensorState::saturated : SensorState::ok);
+    }
 }
 
 TEST(Captures, ALostLinkGivesBytesButNoScans) {

@@ -4,7 +4,7 @@ add_executable(magarray_captures_test captures/driver.cpp)
 target_compile_definitions(magarray_captures_test PRIVATE
     MAGARRAY_TESTDATA="${PROJECT_SOURCE_DIR}/testdata")
 target_link_libraries(magarray_captures_test PRIVATE
-    magarray::decoder magarray::raw_file magarray_options GTest::gmock_main)
+    magarray::monitor magarray::raw_file magarray_options GTest::gmock_main)
 gtest_discover_tests(magarray_captures_test)
 
 if(MAGARRAY_BUILD_APPS)
