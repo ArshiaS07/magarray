@@ -184,6 +184,20 @@ TEST(Record, EndsWellWithEverySignalThatAsksForIt) {
     }
 }
 
+TEST(Record, StoresWhatArrivedBeforeTheEnd) {
+    const Boards boards;
+    const TemporaryFile file;
+    Recorder recorder({"--port", boards.port(), file.path()});
+    recorder.wait_for("recording");
+    recorder.send_signal(SIGSTOP);  // the computer has no time for the program
+    boards.send(message(1));
+    recorder.send_signal(SIGINT);
+    std::this_thread::sleep_for(200ms);
+    recorder.send_signal(SIGCONT);
+    EXPECT_EQ(recorder.exit_code(), 0) << recorder.messages();
+    EXPECT_EQ(content(file), message(1));
+}
+
 TEST(Record, EndsWhenTheTimeIsOver) {
     const Boards boards;
     const TemporaryFile file;

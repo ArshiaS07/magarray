@@ -90,7 +90,9 @@ Outcome record(SerialPort& port, RawFileWriter& file, Seconds length) {
     const Time start = std::chrono::steady_clock::now();
     Time shown = start;  // when the line below was written last, and with how many bytes
     std::uint64_t shown_bytes = 0;
-    while (stop_requested == 0 && outcome.length < length) {
+    for (bool last = false; !last;) {
+        // Then one more read: what has arrived by now may still wait there if the disk was slow.
+        last = stop_requested != 0 || outcome.length >= length;
         const auto chunks = port.read(100ms);
         if (!chunks) {
             outcome.error = chunks.error();
