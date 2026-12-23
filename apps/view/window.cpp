@@ -1,0 +1,160 @@
+#include "window.hpp"
+
+#include "text.hpp"
+
+#include <QApplication>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <format>
+#include <utility>
+
+using namespace magarray;
+using namespace std::chrono_literals;
+
+namespace {
+
+// The zero that a recording starts with is taken here. Up to then the noise is known as well.
+constexpr auto kDefaultZero = 5s;
+
+/// Rows and columns that lie edge to edge in the page.
+template <typename Layout>
+Layout* new_layout(QWidget* parent, int spacing) {
+    auto* layout = new Layout(parent);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(spacing);
+    return layout;
+}
+
+}  // namespace
+
+// ------------------------------------------------------------------------- the parts of the window
+
+Window::Window(Player player, const QString& path, double microtesla_per_count)
+    : player_(std::move(player)), microtesla_per_count_(microtesla_per_count),
+      inspector_(microtesla_per_count) {
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+    layout->setContentsMargins(18, 14, 18, 10);
+    layout->setSpacing(12);
+    layout->addWidget(build_header());
+    auto* middle = new QHBoxLayout;
+    middle->setSpacing(18);
+    middle->addWidget(build_board(), 5);
+    middle->addWidget(build_side(), 4);
+    layout->addLayout(middle, 1);
+    status_ = new QLabel(page);
+    layout->addWidget(status_);
+    setCentralWidget(page);
+    resize(1280, 860);
+
+    select(selected_);
+    set_dark(false);
+    show_recording(path);
+}
+
+QWidget* Window::build_header() {
+    auto* header = new QWidget(this);
+    auto* layout = new_layout<QHBoxLayout>(header, 6);
+    title_ = new QLabel(header);
+    title_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    layout->addWidget(title_, 1);
+    return header;
+}
+
+QWidget* Window::build_board() {
+    auto* left = new QWidget(this);
+    auto* layout = new_layout<QVBoxLayout>(left, 12);
+    board_view_ = new BoardView(left);
+    connect(board_view_, &BoardView::selected, this, &Window::select);
+    layout->addWidget(board_view_, 1);
+    return left;
+}
+
+QWidget* Window::build_side() {
+    auto* side = new QWidget(this);
+    auto* layout = new_layout<QVBoxLayout>(side, 12);
+    sensor_ = new QLabel(side);
+    layout->addWidget(sensor_);
+    findings_ = new QLabel(side);
+    connect(findings_, &QLabel::linkActivated, this,
+            [this](const QString& sensor) { select(sensor.toUInt()); });
+    layout->addWidget(findings_);
+    layout->addStretch(1);
+    return side;
+}
+
+// --------------------------------------------------------------------- the recording and the moment
+
+void Window::show_recording(const QString& path) {
+    const RawFileReader& recording = player_.recording().file();
+    const auto started = std::chrono::floor<std::chrono::seconds>(recording.started_at());
+    const QFileInfo file(path);
+    title_->setText(QString("<b style='font-size:large'>%1</b> &nbsp; started %2 &nbsp; %3")
+                        .arg(file.fileName().toHtmlEscaped(),
+                             QString::fromStdString(std::format("{:%F %T} UTC", started)),
+                             file.path() == "." ? "" : "in " + file.path().toHtmlEscaped()));
+    title_->setToolTip(QString::fromStdString(recording.note()).toHtmlEscaped());
+    setWindowTitle(file.fileName() + " – magarray-view");
+    show_board();
+}
+
+/// Begins afresh with the board that the player has chosen.
+void Window::show_board() {
+    inspector_ = Inspector(microtesla_per_count_);
+    set_default_zero();
+    refresh();
+}
+
+void Window::set_default_zero() {
+    inspector_.set_zero(player_.scans(), std::min(player_.start() + kDefaultZero, player_.end()));
+}
+
+// --------------------------------------------------------------------------------- what it shows
+
+void Window::set_dark(bool dark) {
+    dark_ = dark;
+    QApplication::setPalette(qt_palette(theme()));
+    board_view_->set_theme(theme());
+    refresh();
+}
+
+void Window::select(std::size_t sensor) {
+    selected_ = sensor;
+    board_view_->select(sensor);
+    refresh();
+}
+
+void Window::refresh() {
+    const auto values = inspector_.at(player_.scans(), player_.now());
+    board_view_->set_values(values, notice());
+    sensor_->setText(sensor_text(values, selected_, theme()));
+    findings_->setText(findings_text(values, theme()));
+    show_status();
+}
+
+/// What to say when there is nothing to show.
+QString Window::notice() const {
+    if (player_.recording().report().bytes == 0) {
+        return "Nothing has arrived yet";
+    }
+    if (player_.scans().empty()) {
+        return "Bytes arrive, but no messages of a board. Check its wires, ground and power";
+    }
+    return "The board was not heard at this moment";
+}
+
+void Window::show_status() {
+    const LineReport report = player_.recording().report();
+    const auto last_second = between(player_.scans(), player_.now() - 1s, player_.now());
+    status_->setText(QString("%1 scans in the last second   ·   whole recording: %2 scans, "
+                             "%3 lost, %4 checksum errors, %5 bytes outside of any message")
+                         .arg(last_second.size())
+                         .arg(report.scans)
+                         .arg(report.lost_scans)
+                         .arg(report.frames.checksum)
+                         .arg(report.frames.skipped_bytes));
+}
