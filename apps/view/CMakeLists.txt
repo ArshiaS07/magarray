@@ -1,7 +1,8 @@
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 add_library(magarray_view STATIC
-    inspector.cpp looks.cpp player.cpp text.cpp theme.cpp traces.cpp)
+    board_view.cpp inspector.cpp looks.cpp player.cpp text.cpp theme.cpp traces.cpp)
+set_target_properties(magarray_view PROPERTIES AUTOMOC ON)
 target_link_libraries(magarray_view
     PUBLIC magarray_recording magarray::monitor Qt6::Widgets
     PRIVATE magarray_options)
