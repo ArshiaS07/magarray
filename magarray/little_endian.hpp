@@ -1,4 +1,4 @@
-// Numbers as recordings store them: least significant byte first.
+// Numbers as the boards and recordings store them: least significant byte first.
 #pragma once
 
 #include <algorithm>
