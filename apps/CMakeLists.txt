@@ -40,3 +40,5 @@ if(MAGARRAY_BUILD_TESTS)
     magarray_info_test(RefusesAWrongScale "usage:" --counts-per-gauss 0 file.bsr)
     magarray_info_test(RefusesAnUnknownOption "usage:" --speed file.bsr)
 endif()
+
+add_subdirectory(view)
