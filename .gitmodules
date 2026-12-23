@@ -1,0 +1,3 @@
+[submodule "external/pl-serial"]
+	path = external/pl-serial
+	url = ../pl-serial
