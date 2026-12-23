@@ -8,6 +8,11 @@ target_link_libraries(magarray_view
     PUBLIC magarray_recording magarray::monitor Qt6::Widgets
     PRIVATE magarray_options)
 
+add_executable(magarray-view main.cpp)
+set_target_properties(magarray-view PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/apps)  # beside the other programs
+target_link_libraries(magarray-view PRIVATE magarray_view magarray_options)
+
 if(MAGARRAY_BUILD_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     add_executable(magarray_view_test
