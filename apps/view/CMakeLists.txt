@@ -1,8 +1,10 @@
-add_library(magarray_view STATIC player.cpp)
-target_link_libraries(magarray_view PUBLIC magarray_recording PRIVATE magarray_options)
+add_library(magarray_view STATIC inspector.cpp player.cpp)
+target_link_libraries(magarray_view
+    PUBLIC magarray_recording magarray::monitor
+    PRIVATE magarray_options)
 
 if(MAGARRAY_BUILD_TESTS)
-    add_executable(magarray_view_test player.test.cpp)
+    add_executable(magarray_view_test inspector.test.cpp player.test.cpp)
     target_link_libraries(magarray_view_test PRIVATE
         magarray_view magarray_options GTest::gmock_main)
     gtest_discover_tests(magarray_view_test)
