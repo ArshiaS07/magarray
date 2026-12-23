@@ -38,11 +38,15 @@ protected:
 private:
     QRectF board_area() const;
     QRectF tile(std::size_t sensor) const;
+    bool shows_needles() const;
     std::optional<std::size_t> sensor_at(QPointF position) const;
 
     void draw_headline(QPainter& painter) const;
     void draw_scale(QPainter& painter, const Scale& scale) const;
+    void draw_needle_key(QPainter& painter) const;
     void draw_tile(QPainter& painter, std::size_t sensor) const;
+    void draw_needle(QPainter& painter, QRectF area, const magarray::Vector& v,
+                     const QColor& fill) const;
 
     const Theme* theme_ = &light_theme();
     const Look* look_ = &looks().front();

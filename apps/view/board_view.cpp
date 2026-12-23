@@ -33,6 +33,11 @@ QColor faded(QColor color, float alpha) {
     return color;
 }
 
+/// Of a tile: what is between the number of the sensor and the value.
+QRectF middle_of(QRectF tile) {
+    return tile.adjusted(8, 26, -8, -30);
+}
+
 }  // namespace
 
 BoardView::BoardView(QWidget* parent) : QWidget(parent) {
@@ -82,6 +87,12 @@ QRectF BoardView::tile(std::size_t sensor) const {
         .adjusted(kGap / 2, kGap / 2, -kGap / 2, -kGap / 2);
 }
 
+bool BoardView::shows_needles() const {
+    constexpr double kSmallest = 20;  // px, to see a direction
+    const QRectF middle = middle_of(tile(0));
+    return look_->needle != nullptr && std::min(middle.width(), middle.height()) >= kSmallest;
+}
+
 std::optional<std::size_t> BoardView::sensor_at(QPointF position) const {
     for (std::size_t sensor = 0; sensor < kSensors; ++sensor) {
         if (tile(sensor).contains(position)) {
@@ -110,6 +121,9 @@ void BoardView::paintEvent(QPaintEvent* /*event*/) {
     }
     if (look_->scale) {
         draw_scale(painter, *look_->scale);
+    }
+    if (shows_needles()) {
+        draw_needle_key(painter);
     }
 }
 
@@ -172,7 +186,56 @@ void BoardView::draw_tile(QPainter& painter, std::size_t sensor) const {
     painter.setFont(scaled(font(), 0.9));
     painter.drawText(inside, Qt::AlignLeft | Qt::AlignTop, QString::number(sensor));
 
+    if (readable && shows_needles()) {
+        if (const auto direction = look_->needle(v)) {
+            draw_needle(painter, middle_of(area), *direction, fill);
+        }
+    }
+
     painter.setPen(ink);
     painter.setFont(scaled(font(), 1.2, QFont::DemiBold));
     painter.drawText(inside, Qt::AlignHCenter | Qt::AlignBottom, readable ? digits(value) : "–");
+}
+
+/// The direction of `v` as a needle in a ball seen from above. It reaches the circle when it lies in
+/// the board's plane and is short when it stands on it. A full tip points to the viewer, a hollow
+/// one away.
+void BoardView::draw_needle(QPainter& painter, QRectF area, const Vector& v,
+                            const QColor& fill) const {
+    const double size = size_of(v);
+    if (size == 0) {
+        return;
+    }
+    // A sensor's x points up in this drawing, y to the right and z into the board.
+    const double right = v[1] / size;
+    const double up = v[0] / size;
+    const bool to_the_viewer = v[2] < 0;
+
+    const QColor ink = ink_on(fill);
+    const double radius = std::min(area.width(), area.height()) / 2;
+    const QPointF center = area.center();
+    const QPointF tip = center + radius * QPointF(right, -up);
+    painter.setBrush(Qt::NoBrush);
+    painter.setPen(QPen(faded(ink, 0.3F), 1));
+    painter.drawEllipse(center, radius, radius);
+    painter.setPen(QPen(ink, 2, Qt::SolidLine, Qt::RoundCap));
+    painter.drawLine(center, tip);
+    painter.setBrush(to_the_viewer ? ink : fill);
+    painter.drawEllipse(tip, 3.5, 3.5);
+}
+
+/// What a full and a hollow tip mean, in the margin of the board.
+void BoardView::draw_needle_key(QPainter& painter) const {
+    const QRectF board = board_area();
+    const double y = board.bottom() - kMargin / 2;
+    painter.setFont(scaled(font(), 0.85));
+    double x = board.left() + kMargin;
+    for (const bool full : {true, false}) {
+        painter.setPen(QPen(theme_->muted, 1.5));
+        painter.setBrush(full ? theme_->muted : theme_->surface);
+        painter.drawEllipse(QPointF(x + 4, y), 3.5, 3.5);
+        const QString text = full ? "field toward you" : "away from you";
+        painter.drawText(QRectF(x + 13, y - 9, 140, 18), Qt::AlignLeft | Qt::AlignVCenter, text);
+        x += 13 + painter.fontMetrics().horizontalAdvance(text) + 18;
+    }
 }
