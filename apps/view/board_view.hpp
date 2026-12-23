@@ -47,6 +47,8 @@ private:
     void draw_tile(QPainter& painter, std::size_t sensor) const;
     void draw_needle(QPainter& painter, QRectF area, const magarray::Vector& v,
                      const QColor& fill) const;
+    void draw_noise(QPainter& painter, QRectF area, const SensorValues& v,
+                    const magarray::Vector& usual_noise) const;
 
     const Theme* theme_ = &light_theme();
     const Look* look_ = &looks().front();

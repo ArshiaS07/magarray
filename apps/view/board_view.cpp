@@ -191,6 +191,9 @@ void BoardView::draw_tile(QPainter& painter, std::size_t sensor) const {
             draw_needle(painter, middle_of(area), *direction, fill);
         }
     }
+    if (readable && !look_->scale && values_->usual_noise) {
+        draw_noise(painter, middle_of(area), v, *values_->usual_noise);
+    }
 
     painter.setPen(ink);
     painter.setFont(scaled(font(), 1.2, QFont::DemiBold));
@@ -238,4 +241,27 @@ void BoardView::draw_needle_key(QPainter& painter) const {
         painter.drawText(QRectF(x + 13, y - 9, 140, 18), Qt::AlignLeft | Qt::AlignVCenter, text);
         x += 13 + painter.fontMetrics().horizontalAdvance(text) + 18;
     }
+}
+
+void BoardView::draw_noise(QPainter& painter, QRectF area, const SensorValues& v,
+                           const Vector& usual_noise) const {
+    constexpr double kFullScale = 3;  // times the usual noise
+    const QRectF bars = area.adjusted(0, 0, 0, -14);
+    const double pitch = bars.width() / 3;
+    const double width = std::min(16.0, pitch - 6);
+    painter.setFont(scaled(font(), 0.8));
+    for (std::size_t axis = 0; axis < 3; ++axis) {
+        const double x = bars.x() + (static_cast<double>(axis) + 0.5) * pitch;
+        const double ratio = v.noise[axis] / usual_noise[axis];
+        const double height = std::min(ratio / kFullScale, 1.0) * bars.height();
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(faded(theme_->axes[axis], v.check.at_rest ? 1.0F : 0.35F));
+        painter.drawRoundedRect(QRectF(x - width / 2, bars.bottom() - height, width, height), 3, 3);
+        painter.setPen(theme_->muted);
+        painter.drawText(QRectF(x - 10, bars.bottom(), 20, 14), Qt::AlignCenter,
+                         QString("xyz"[axis]));
+    }
+    const double usual = bars.bottom() - bars.height() / kFullScale;
+    painter.setPen(QPen(theme_->ink, 1));
+    painter.drawLine(QPointF(bars.left(), usual), QPointF(bars.right(), usual));
 }
