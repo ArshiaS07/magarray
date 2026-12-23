@@ -4,20 +4,24 @@ Records what a board of 25 magnetometers sends (5 × 5 ST LIS3MDL, 80 scans per 
 
 - `magarray-record` stores every byte with the time it arrived. It decodes nothing, so a mistake in a decoder can never
   cost a recording.
-- `magarray-info` tells what is in a recording and how each sensor did.
+- `magarray-view` shows a recording in a window, also while it is being made.
+- `magarray-info` tells in text what is in a recording and how each sensor did.
 - The library turns the bytes into scans, for other programs.
+
+![The window while a magnet comes down on the middle of the board](docs/magarray-view.png)
 
 ## Build
 
 Linux, a C++23 compiler (tested with GCC 15 and Clang 21), CMake 3.25, Ninja. On Ubuntu 26.04:
 
 ```
-sudo apt install g++ cmake ninja-build libgtest-dev
+sudo apt install g++ cmake ninja-build libgtest-dev qt6-base-dev
 git submodule update --init --recursive
 cmake --workflow --preset release
 ```
 
-This builds and tests everything. The programs are then in `build/release/apps/`.
+This builds and tests everything. The programs are then in `build/release/apps/`. With `-DMAGARRAY_BUILD_APPS=OFF` only
+the library is built, which needs neither Qt nor the submodules.
 
 ## Record
 
@@ -53,6 +57,45 @@ The USB adapter comes on top. It works in steps of 1 ms, the length of a USB fra
 ## Look at a recording
 
 ```
+magarray-view FILE.bsr                    plays it
+magarray-view --follow FILE.bsr           stays at the end of a recording that is still being made
+```
+
+So to see the board live, run `magarray-record board.bsr` in one terminal and `magarray-view --follow board.bsr` in
+another.
+
+The tiles show the sensors as they lie on the board, seen from the side of the chips:
+
+| Key | Tiles | Answers |
+|---|---|---|
+| 1 | change of the field since the zero | where is the magnet, how far does it reach |
+| 2 | field as read | what does the surrounding do |
+| 3 | signal: change ÷ noise of one reading | which sensors see the magnet at all |
+| 4 | noise on each axis, against the usual noise of the board | which sensor is worse than the others |
+| 5 | peak: largest change since the zero | how far did the magnet reach on its way |
+
+`Z` takes the last 2 s as the new zero, so press it while the magnet is far away. At first the zero is taken from
+seconds 3 to 5.
+
+The needle is the direction of the field. It reaches the circle when the field lies in the plane of the board, and is
+short when the field stands on it. A full tip points toward the viewer, a hollow one away.
+
+The numbers are means of the last 0.2 s, the curves show every reading. While the field changes fast, the two differ.
+
+| Key | |
+|---|---|
+| Space | plays and stops |
+| ← → | 1 s back and forth |
+| Page Up, Page Down | 10 s back and forth |
+| Home | to the beginning |
+| End | to the end, and stays there while the file grows |
+| T | all numbers as a table |
+| R | turns the board by a quarter |
+| D | light or dark |
+
+`magarray-info` needs no window:
+
+```
 $ magarray-info FILE.bsr
 ...
 board 0 on channel 1: 3199 scans in 40.0 s, judged in 8 parts
@@ -65,17 +108,20 @@ sensor  readings   noise at rest [uT]   largest
 ...
 ```
 
-It judges each sensor in parts of up to 5 s, and calls it
+The scale is 8000 counts per gauss. In both programs, `--counts-per-gauss N` takes another one.
+
+### Sensors that do not work
+
+Both programs judge every sensor over 5 s, and call it
 
 - **silent**: no new reading for half a second;
-- **saturated**: a reading of 3.4 gauss (340 µT) or more. From there on the board's numbers have two meanings;
+- **saturated**: a reading of 3.4 gauss (340 µT) or more. From there on the board's numbers have two meanings, and the
+  window shows none;
 - **stuck** or **noisy** on an axis: less than a quarter or more than 1.75 times the usual noise, which is the median of
   the sensors at rest.
 
 Noise is only judged while the field does not change, and best in a recording at rest: a slowly moving magnet can make a
 good sensor look noisy in some parts.
-
-The scale is 8000 counts per gauss. `--counts-per-gauss N` takes another one.
 
 ## Use the library
 
@@ -103,8 +149,8 @@ while (const auto chunk = file->next()) {
 | `magarray::raw_file` | reads and writes recordings of the serial line | |
 | `magarray::monitor` | how the sensors are doing | `decoder` |
 
-With CMake: `add_subdirectory(magarray)` and link what is needed. Then the programs and the tests are not built, and the
-submodules are not needed.
+With CMake: `add_subdirectory(magarray)` and link what is needed. Then the programs and the tests are not built, and
+neither Qt nor the submodules are needed.
 
 The library hands out counts, along each sensor's own axes, as the board sent them. It knows nothing about magnets,
 calibration or positions.
