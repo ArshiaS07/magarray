@@ -7,7 +7,8 @@ the bytes or measured, and names its evidence:
   12 December 2026.
 - **[T]** tests with the same board alone, on 23 December 2026: at rest, turned by hand in the field of the room, and
   with a magnet held over it.
-- **[B]** two captures from the bench, one of them of a second board. They are in `testdata/`.
+- **[B]** two captures from the bench, one of them of a second board: `testdata/board1-channel2.bsr` and
+  `testdata/lost-link.bsr`.
 - **[DS]** the data sheet of the sensors, ST LIS3MDL, DS9463 rev 7. **[AN]** its application note AN4602.
 
 ## The line
@@ -58,9 +59,9 @@ A scan comes every 12 ticks, 80 times per second, in all recordings without exce
 The sensors measure on their own, 38.4 to 41.1 times per second, and the board does not wait for them **[R, T]**. It
 sends the last reading of each. A reading is therefore
 
-- **repeated**: 97 % of them are sent twice, the others once or three times. A reading counts as new when any of its three
-  numbers changed. Two equal readings in a row cannot be told from a repeat; with the noise of these sensors they are
-  rare.
+- **repeated**: 97 % of them are sent twice, the others once or three times. A reading counts as new when any of its
+  three numbers changed. Two equal readings in a row cannot be told from a repeat; with the noise of these sensors they
+  are rare.
 - **old** by 0 to 12.5 ms when a scan first shows it. Together with the time inside the chip and the boards it arrives
   about 38 ms after the moment it describes.
 - **torn**, rarely: 0.13 % of the new readings have z, or y and z, of a new measurement and the rest of the one before.
@@ -91,8 +92,8 @@ no limits. The programs have an option for another scale, `--counts-per-gauss`.
 
 **From 27223 counts (3.4 gauss) on, a number has two meanings.** The chip counts up to 32768, which the board makes
 38313. This does not fit into 16 bits, and the board does not limit it: beyond 32767 the number comes out 65536 lower,
-with the other sign **[T]**. So -27223 is also what +38313 looks like. A receiver should not use a reading with a number
-of that size.
+with the other sign (**[T]**, `testdata/overflow.bsr`). So -27223 is also what +38313 looks like. A receiver should not
+use a reading with a number of that size.
 
 ## Noise
 

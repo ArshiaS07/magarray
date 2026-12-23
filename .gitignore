@@ -4,5 +4,6 @@
 # clangd's index
 /.cache/
 
-# Recordings: too large for a repository
+# Recordings: too large for a repository, except for the short ones of the tests
 *.bsr
+!/testdata/*.bsr
