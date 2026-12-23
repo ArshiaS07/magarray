@@ -6,6 +6,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <filesystem>
 
 using namespace magarray;
@@ -82,6 +83,53 @@ TEST(RawFileReader, NoticesACutHeader) {
         EXPECT_THAT(reader.error(),
                     HasSubstr(size < 8 ? "is no recording" : "ends inside its header"));
     }
+}
+
+TEST(RawFileWriter, WritesWhatTheReaderReads) {
+    const TemporaryFile file;
+    const Time before = std::chrono::steady_clock::now();
+    const WallTime before_at = std::chrono::system_clock::now();
+    auto writer = RawFileWriter::create(file.path(), R"({"device":"magarray"})");
+    ASSERT_TRUE(writer) << writer.error();
+    auto reader = RawFileReader::open(file.path());
+    ASSERT_TRUE(reader) << reader.error();
+    EXPECT_EQ(reader->note(), R"({"device":"magarray"})");
+    EXPECT_GE(reader->started(), before);
+    EXPECT_LE(reader->started(), std::chrono::steady_clock::now());
+    EXPECT_GE(reader->started_at(), before_at);
+    EXPECT_LE(reader->started_at(), std::chrono::system_clock::now());
+
+    // Every read is in the file at once, also if it is larger than the stream's buffer.
+    for (const std::size_t size : {std::size_t{0}, std::size_t{245}, kLargestChunk}) {
+        const Chunk chunk{.arrival = std::chrono::steady_clock::now(),
+                          .bytes = Bytes(size, std::byte{0xAD})};
+        ASSERT_TRUE(writer->write(chunk));
+        const Chunk read = reader->next().value();
+        EXPECT_EQ(read.arrival, chunk.arrival);
+        EXPECT_EQ(read.bytes, chunk.bytes);
+        EXPECT_EQ(reader->unread_bytes(), 0U);
+    }
+}
+
+TEST(RawFileWriter, NeverReplacesAFile) {
+    const TemporaryFile file(kHeader);
+    EXPECT_THAT(RawFileWriter::create(file.path(), "{}").error(), HasSubstr("File exists"));
+    EXPECT_EQ(std::filesystem::file_size(file.path()), kHeader.size());
+}
+
+TEST(RawFileWriter, SaysThatTheFileCannotGrow) {
+    const TemporaryFile file;
+    auto writer = RawFileWriter::create(file.path(), "{}");
+    ASSERT_TRUE(writer) << writer.error();
+    const FileSizeLimit limit(1500);
+    const Chunk chunk{.arrival = Time{}, .bytes = Bytes(1000)};
+    EXPECT_TRUE(writer->write(chunk));
+    EXPECT_THAT(writer->write(chunk).error(), HasSubstr("File too large"));
+
+    auto reader = RawFileReader::open(file.path());
+    ASSERT_TRUE(reader) << reader.error();
+    EXPECT_EQ(reader->next().value().bytes, chunk.bytes);
+    EXPECT_FALSE(reader->next());
 }
 
 }  // namespace

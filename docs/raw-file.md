@@ -26,3 +26,5 @@ All numbers are little-endian.
 - A recording is always a new file. Nothing replaces or continues an old one.
 - A read of more than 1 MiB is taken for damage: the line needs 11 s for so many bytes.
 - The note names the device, the port, its baud rate and the recorder. The library passes it on as text.
+
+`magarray/raw_file.hpp` has the reader and the writer of this layout, `RawFileReader` and `RawFileWriter`.

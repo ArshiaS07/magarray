@@ -12,6 +12,7 @@
 #include <fstream>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace magarray {
 
@@ -46,6 +47,24 @@ private:
     Time started_;
     WallTime started_at_;
     std::string note_;
+};
+
+class RawFileWriter {
+public:
+    /// Begins a recording now, in a new file. `note` is a JSON object. The error says why there is
+    /// no file.
+    static std::expected<RawFileWriter, std::string> create(const std::filesystem::path& path,
+                                                            std::string_view note);
+
+    /// Appends a read of the port, of at most kLargestChunk bytes. The operating system has it when
+    /// this returns, so that nothing is lost if the program is killed. After an error the file is
+    /// good up to the last whole read.
+    std::expected<void, std::string> write(const Chunk& chunk);
+
+private:
+    explicit RawFileWriter(std::ofstream file);
+
+    std::ofstream file_;
 };
 
 }  // namespace magarray

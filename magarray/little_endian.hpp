@@ -21,4 +21,14 @@ T read_little_endian(std::span<const std::byte> bytes) {
     return std::bit_cast<T>(number);
 }
 
+/// The bytes of `number`.
+template <std::integral T>
+std::array<std::byte, sizeof(T)> to_little_endian(T number) {
+    auto bytes = std::bit_cast<std::array<std::byte, sizeof(T)>>(number);
+    if constexpr (std::endian::native == std::endian::big) {
+        std::ranges::reverse(bytes);
+    }
+    return bytes;
+}
+
 }  // namespace magarray

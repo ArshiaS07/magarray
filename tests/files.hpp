@@ -4,7 +4,9 @@
 #include <tests/bytes.hpp>
 
 #include <gtest/gtest.h>
+#include <sys/resource.h>
 
+#include <csignal>
 #include <cstddef>
 #include <cstdlib>
 #include <filesystem>
@@ -40,6 +42,24 @@ private:
 
     std::filesystem::path folder_ = new_folder();
     std::filesystem::path path_ = folder_ / "test.bsr";
+};
+
+/// As on a full disk: no file grows beyond `size` as long as this exists. Programs started
+/// meanwhile inherit it.
+class FileSizeLimit {
+public:
+    explicit FileSizeLimit(rlim_t size) {
+        static_cast<void>(std::signal(SIGXFSZ, SIG_IGN));
+        getrlimit(RLIMIT_FSIZE, &before_);
+        const rlimit limit{.rlim_cur = size, .rlim_max = before_.rlim_max};
+        setrlimit(RLIMIT_FSIZE, &limit);
+    }
+    ~FileSizeLimit() { setrlimit(RLIMIT_FSIZE, &before_); }
+    FileSizeLimit(const FileSizeLimit&) = delete;
+    FileSizeLimit& operator=(const FileSizeLimit&) = delete;
+
+private:
+    rlimit before_{};
 };
 
 }  // namespace magarray::test

@@ -3,10 +3,12 @@
 #include <magarray/little_endian.hpp>
 
 #include <array>
+#include <cerrno>
 #include <cstddef>
 #include <format>
 #include <span>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 namespace magarray {
@@ -25,6 +27,17 @@ T read_number(std::ifstream& file) {
     std::array<char, sizeof(T)> bytes{};
     read(file, bytes);
     return read_little_endian<T>(std::as_bytes(std::span(bytes)));
+}
+
+void append(std::ofstream& file, std::span<const std::byte> bytes) {
+    // Bytes may be read through a pointer to char.
+    file.write(reinterpret_cast<const char*>(bytes.data()),
+               static_cast<std::streamsize>(bytes.size()));
+}
+
+/// Why the last operation on a file failed.
+std::string reason() {
+    return std::generic_category().message(errno);
 }
 
 }  // namespace
@@ -81,6 +94,39 @@ std::uint64_t RawFileReader::unread_bytes() {
     const std::streamoff size = file_.tellg();
     file_.seekg(position_);
     return static_cast<std::uint64_t>(size - position_);
+}
+
+RawFileWriter::RawFileWriter(std::ofstream file) : file_(std::move(file)) {
+}
+
+std::expected<RawFileWriter, std::string> RawFileWriter::create(const std::filesystem::path& path,
+                                                                std::string_view note) {
+    std::ofstream file(path, std::ios::binary | std::ios::noreplace);
+    const Time started = std::chrono::steady_clock::now();
+    const WallTime started_at = std::chrono::system_clock::now();
+    if (file) {
+        append(file, std::as_bytes(std::span(kMagic)));
+        append(file, to_little_endian(std::int64_t{started.time_since_epoch().count()}));
+        append(file, to_little_endian(std::int64_t{started_at.time_since_epoch().count()}));
+        append(file, to_little_endian(static_cast<std::uint32_t>(note.size())));
+        append(file, std::as_bytes(std::span(note)));
+        file.flush();
+    }
+    if (!file) {
+        return std::unexpected(std::format("{} cannot be created: {}", path.string(), reason()));
+    }
+    return RawFileWriter(std::move(file));
+}
+
+std::expected<void, std::string> RawFileWriter::write(const Chunk& chunk) {
+    const std::int64_t arrival = chunk.arrival.time_since_epoch().count();
+    append(file_, to_little_endian(arrival));
+    append(file_, to_little_endian(static_cast<std::uint32_t>(chunk.bytes.size())));
+    append(file_, chunk.bytes);
+    if (!file_.flush()) {
+        return std::unexpected(std::format("the file cannot grow: {}", reason()));
+    }
+    return {};
 }
 
 }  // namespace magarray
