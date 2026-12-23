@@ -7,6 +7,7 @@
 #include <QString>
 #include <QWidget>
 
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -47,12 +48,15 @@ public:
 
 protected:
     void paintEvent(QPaintEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void leaveEvent(QEvent* event) override;
 
 private:
     QRectF area() const;
     QPointF place(QPointF point) const;
     void draw_axes(QPainter& painter) const;
     void draw_line(QPainter& painter, const Line& line) const;
+    void draw_cursor(QPainter& painter, double seconds) const;
     void draw_legend(QPainter& painter) const;
 
     QString title_;
@@ -61,4 +65,5 @@ private:
     ValueAxis axis_;
     double level_ = 0;
     QString level_name_;
+    std::optional<double> cursor_;  // seconds from now
 };

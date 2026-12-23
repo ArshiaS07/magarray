@@ -2,6 +2,7 @@
 
 #include "text.hpp"
 
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 
@@ -10,7 +11,6 @@
 #include <chrono>
 #include <cmath>
 #include <numeric>
-#include <optional>
 #include <ranges>
 #include <utility>
 
@@ -75,6 +75,7 @@ ValueAxis fitting_axis(std::span<const Line> lines, double least_width) {
 }
 
 Plot::Plot(QWidget* parent) : QWidget(parent) {
+    setMouseTracking(true);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 }
 
@@ -110,6 +111,22 @@ QPointF Plot::place(QPointF point) const {
     return {a.left() + (point.x() + kWidth) / kWidth * a.width(), a.bottom() - t * a.height()};
 }
 
+void Plot::mouseMoveEvent(QMouseEvent* event) {
+    const QRectF a = area();
+    const double x = event->position().x();
+    if (x < a.left() || x > a.right()) {
+        cursor_.reset();
+    } else {
+        cursor_ = ((x - a.left()) / a.width() - 1) * kWidth;
+    }
+    update();
+}
+
+void Plot::leaveEvent(QEvent* /*event*/) {
+    cursor_.reset();
+    update();
+}
+
 void Plot::paintEvent(QPaintEvent* /*event*/) {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
@@ -128,6 +145,9 @@ void Plot::paintEvent(QPaintEvent* /*event*/) {
         const double y = place({0, level_}).y();
         painter.setPen(QPen(theme_->ink, 1, Qt::DashLine));
         painter.drawLine(QPointF(a.left(), y), QPointF(a.right(), y));
+    }
+    if (cursor_) {
+        draw_cursor(painter, *cursor_);
     }
     painter.restore();
     draw_legend(painter);
@@ -176,7 +196,22 @@ void Plot::draw_line(QPainter& painter, const Line& line) const {
     }
 }
 
-/// The title, and below it each line's name with its value now.
+void Plot::draw_cursor(QPainter& painter, double seconds) const {
+    const QRectF a = area();
+    const double x = place({seconds, axis_.low}).x();
+    painter.setPen(QPen(theme_->muted, 1));
+    painter.drawLine(QPointF(x, a.top()), QPointF(x, a.bottom()));
+    for (const Line& line : lines_) {
+        const auto point = point_at(line.points, seconds);
+        if (point && !line.name.isEmpty()) {
+            painter.setPen(QPen(theme_->surface, 2));
+            painter.setBrush(line.color);
+            painter.drawEllipse(place(*point), 5, 5);
+        }
+    }
+}
+
+/// The title, and below it each line's name with its value at the cursor or now.
 void Plot::draw_legend(QPainter& painter) const {
     QFont bold = font();
     bold.setWeight(QFont::DemiBold);
@@ -190,7 +225,7 @@ void Plot::draw_legend(QPainter& painter) const {
         if (line.name.isEmpty()) {
             continue;
         }
-        const auto point = point_at(line.points, 0);
+        const auto point = point_at(line.points, cursor_.value_or(0));
         const QString text = line.name + "  " + (point ? digits(point->y()) : "–");
         painter.setPen(QPen(line.color, 3, Qt::SolidLine, Qt::RoundCap));
         painter.drawLine(QPointF(x, 32), QPointF(x + 12, 32));
@@ -202,5 +237,10 @@ void Plot::draw_legend(QPainter& painter) const {
         painter.setPen(QPen(theme_->ink, 1, Qt::DashLine));
         painter.drawLine(QPointF(x, 32), QPointF(x + 14, 32));
         painter.drawText(QPointF(x + 20, 36), level_name_ + "  " + digits(level_));
+    }
+    if (cursor_) {
+        painter.setPen(theme_->muted);
+        painter.drawText(QRectF(0, 6, width() - 12, 18), Qt::AlignRight,
+                         QString("%1 s").arg(*cursor_, 0, 'f', 2));
     }
 }
