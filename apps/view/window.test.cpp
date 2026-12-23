@@ -6,9 +6,12 @@
 #include <gtest/gtest.h>
 
 #include <QApplication>
+#include <QImage>
 #include <QLabel>
+#include <QPushButton>
 #include <QTest>
 
+#include <algorithm>
 #include <chrono>
 #include <string>
 
@@ -39,6 +42,20 @@ std::string text_of(const Window& window) {
     return text;
 }
 
+QImage picture_of(Window& window) {
+    return window.grab().toImage();
+}
+
+void press(Window& window, Qt::Key key) {
+    window.show();
+    ASSERT_TRUE(QTest::qWaitForWindowActive(&window)) << "else it gets no keys";
+    QTest::keyClick(&window, key);
+    // A button that is pressed by its key acts when it comes up again, 100 ms later.
+    EXPECT_TRUE(QTest::qWaitFor([&window] {
+        return std::ranges::none_of(window.findChildren<QPushButton*>(), &QPushButton::isDown);
+    }));
+}
+
 TEST(Window, ShowsARecording) {
     Window window(player_of(kBoard, 2s), kBoard, kScale);
     EXPECT_THAT(text_of(window), HasSubstr("board1-channel2.bsr"));
@@ -47,9 +64,23 @@ TEST(Window, ShowsARecording) {
     EXPECT_THAT(text_of(window), HasSubstr("Sensor 24"));
 }
 
+TEST(Window, EveryKeyWorks) {
+    Window window(player_of(kBoard, 1s), kBoard, kScale);
+    QImage last = picture_of(window);
+    for (const Qt::Key key : {Qt::Key_2, Qt::Key_3, Qt::Key_4, Qt::Key_5, Qt::Key_1, Qt::Key_Z}) {
+        press(window, key);
+        const QImage now = picture_of(window);
+        EXPECT_FALSE(now == last) << "key " << QKeySequence(key).toString().toStdString();
+        last = now;
+    }
+}
+
 TEST(Window, SaysWhenBytesAreNoScans) {
     Window window(player_of(kNoBoard), kNoBoard, kScale);
     EXPECT_THAT(text_of(window), HasSubstr("no messages of a board"));
+    for (const Qt::Key key : {Qt::Key_Z, Qt::Key_4}) {
+        press(window, key);
+    }
 }
 
 }  // namespace

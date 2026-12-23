@@ -3,9 +3,11 @@
 #include "text.hpp"
 
 #include <QApplication>
+#include <QButtonGroup>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -19,6 +21,27 @@ namespace {
 
 // The zero that a recording starts with is taken here. Up to then the noise is known as well.
 constexpr auto kDefaultZero = 5s;
+
+QString style_sheet(const Theme& theme) {
+    return QString(R"(
+        QPushButton {
+            background: %1; color: %2; border: 1px solid %3; border-radius: 6px; padding: 5px 12px;
+        }
+        QPushButton:hover { border-color: %4; }
+        QPushButton:checked { background: %4; color: white; border-color: %4; }
+        QToolTip { background: %1; color: %2; border: 1px solid %3; padding: 4px; }
+    )")
+        .arg(theme.surface.name(), theme.ink.name(), theme.axis.name(), theme.axes[0].name());
+}
+
+QPushButton* new_button(const QString& text, const QString& hint, const QKeySequence& key,
+                        QWidget* parent) {
+    auto* button = new QPushButton(text, parent);
+    button->setToolTip(QString("%1 (%2)").arg(hint, key.toString()));
+    button->setShortcut(key);
+    button->setFocusPolicy(Qt::NoFocus);
+    return button;
+}
 
 /// Rows and columns that lie edge to edge in the page.
 template <typename Layout>
@@ -51,6 +74,7 @@ Window::Window(Player player, const QString& path, double microtesla_per_count)
     setCentralWidget(page);
     resize(1280, 860);
 
+    set_look(0);
     select(selected_);
     set_dark(false);
     show_recording(path);
@@ -68,6 +92,27 @@ QWidget* Window::build_header() {
 QWidget* Window::build_board() {
     auto* left = new QWidget(this);
     auto* layout = new_layout<QVBoxLayout>(left, 12);
+
+    auto* buttons = new QHBoxLayout;
+    buttons->setSpacing(6);
+    looks_ = new QButtonGroup(left);
+    for (int i = 0; const Look& look : looks()) {
+        auto* button = new_button(look.name, look.note, static_cast<Qt::Key>(Qt::Key_1 + i), left);
+        button->setCheckable(true);
+        looks_->addButton(button, i++);
+        buttons->addWidget(button);
+    }
+    connect(looks_, &QButtonGroup::idClicked, this,
+            [this](int id) { set_look(static_cast<std::size_t>(id)); });
+    buttons->addStretch(1);
+    auto* zero = new_button("Set zero", "Take the last 2 s as the zero", Qt::Key_Z, left);
+    connect(zero, &QPushButton::clicked, this, [this] {
+        inspector_.set_zero(player_.scans(), player_.now());
+        refresh();
+    });
+    buttons->addWidget(zero);
+    layout->addLayout(buttons);
+
     board_view_ = new BoardView(left);
     connect(board_view_, &BoardView::selected, this, &Window::select);
     layout->addWidget(board_view_, 1);
@@ -118,7 +163,15 @@ void Window::set_default_zero() {
 void Window::set_dark(bool dark) {
     dark_ = dark;
     QApplication::setPalette(qt_palette(theme()));
+    setStyleSheet(style_sheet(theme()));
     board_view_->set_theme(theme());
+    refresh();
+}
+
+void Window::set_look(std::size_t index) {
+    look_ = &looks()[index];
+    looks_->button(static_cast<int>(index))->setChecked(true);
+    board_view_->set_look(*look_);
     refresh();
 }
 

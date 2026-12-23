@@ -3,6 +3,7 @@
 
 #include "board_view.hpp"
 #include "inspector.hpp"
+#include "looks.hpp"
 #include "player.hpp"
 #include "theme.hpp"
 
@@ -10,6 +11,7 @@
 
 #include <cstddef>
 
+class QButtonGroup;
 class QLabel;
 
 class Window : public QMainWindow {
@@ -20,6 +22,7 @@ public:
     Window(Player player, const QString& path, double microtesla_per_count);
 
     void set_dark(bool dark);
+    void set_look(std::size_t index);  ///< of looks()
     void select(std::size_t sensor);
 
 private:
@@ -43,10 +46,12 @@ private:
     double microtesla_per_count_;
     Inspector inspector_;
 
+    const Look* look_ = nullptr;
     std::size_t selected_ = magarray::kSensors / 2;
     bool dark_ = false;
 
     QLabel* title_ = nullptr;
+    QButtonGroup* looks_ = nullptr;
     BoardView* board_view_ = nullptr;
     QLabel* sensor_ = nullptr;
     QLabel* findings_ = nullptr;
