@@ -35,16 +35,16 @@ in again, or run `usbreset 10c4:ea60` (package usbutils), which does the same.
 
 ### How late the arrival times are
 
-A thread waits for the bytes and wakes the program, which reads them and then takes the time. The board sends a scan
-every 12.5 ms, so a recording shows by itself how much later each scan came than the earliest ones:
+A thread of its own waits for the bytes, reads them and takes the time right after that. What the program does
+meanwhile, such as waiting for the disk, does not make a time late. On a pseudo-terminal in place of the adapter, with
+the 80 messages per second that a board sends:
 
-| | scans | mean | 99 % | largest |
+| | messages | mean | 99 % | largest |
 |---|---|---|---|---|
-| idle computer | 4799 | 0.52 ms | 1.04 ms | 1.31 ms |
-| all processors busy | 1600 | 1.85 ms | 3.71 ms | 6.19 ms |
+| idle computer | 1600 | 0.25 ms | 0.35 ms | 2.2 ms |
+| all processors busy | 3200 | 0.64 ms | 1.83 ms | 7.9 ms |
 
-On an idle computer most of it comes from the USB adapter, which works in steps of 1 ms, the length of a USB frame:
-without it, on a pseudo-terminal, the mean is 0.14 ms.
+The USB adapter comes on top. It works in steps of 1 ms, the length of a USB frame.
 
 ## Use the library
 
