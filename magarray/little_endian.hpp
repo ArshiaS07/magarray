@@ -1,0 +1,24 @@
+// Numbers as recordings store them: least significant byte first.
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <concepts>
+#include <cstddef>
+#include <span>
+
+namespace magarray {
+
+/// The number in the first bytes of `bytes`, which must be at least sizeof(T) long.
+template <std::integral T>
+T read_little_endian(std::span<const std::byte> bytes) {
+    std::array<std::byte, sizeof(T)> number{};
+    std::ranges::copy(bytes.first<sizeof(T)>(), number.begin());
+    if constexpr (std::endian::native == std::endian::big) {
+        std::ranges::reverse(number);
+    }
+    return std::bit_cast<T>(number);
+}
+
+}  // namespace magarray
