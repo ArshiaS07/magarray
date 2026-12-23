@@ -9,6 +9,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QShortcut>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -73,11 +74,13 @@ Window::Window(Player player, const QString& path, double microtesla_per_count)
     middle->addWidget(build_board(), 5);
     middle->addWidget(build_side(), 4);
     layout->addLayout(middle, 1);
+    layout->addWidget(build_player());
     status_ = new QLabel(page);
     layout->addWidget(status_);
     setCentralWidget(page);
     resize(1280, 860);
 
+    add_keys();
     set_look(0);
     select(selected_);
     set_dark(false);
@@ -112,6 +115,7 @@ QWidget* Window::build_board() {
     auto* zero = new_button("Set zero", "Take the last 2 s as the zero", Qt::Key_Z, left);
     connect(zero, &QPushButton::clicked, this, [this] {
         inspector_.set_zero(player_.scans(), player_.now());
+        show_overview();
         refresh();
     });
     buttons->addWidget(zero);
@@ -140,6 +144,28 @@ QWidget* Window::build_side() {
     return side;
 }
 
+QWidget* Window::build_player() {
+    auto* player = new QWidget(this);
+    auto* layout = new_layout<QHBoxLayout>(player, 6);
+    timeline_ = new Timeline(player);
+    connect(timeline_, &Timeline::moved, this, &Window::go_to);
+    layout->addWidget(timeline_, 1);
+    return player;
+}
+
+/// The keys that have no button.
+void Window::add_keys() {
+    const auto on_key = [this](const QKeySequence& key, auto action) {
+        connect(new QShortcut(key, this), &QShortcut::activated, this, action);
+    };
+    on_key(Qt::Key_Left, [this] { go_to(seconds(player_.now()) - 1); });
+    on_key(Qt::Key_Right, [this] { go_to(seconds(player_.now()) + 1); });
+    on_key(Qt::Key_PageUp, [this] { go_to(seconds(player_.now()) - 10); });
+    on_key(Qt::Key_PageDown, [this] { go_to(seconds(player_.now()) + 10); });
+    on_key(Qt::Key_Home, [this] { go_to(0); });
+    on_key(QKeySequence::Quit, [] { QApplication::quit(); });
+}
+
 // --------------------------------------------------------------------- the recording and the moment
 
 void Window::show_recording(const QString& path) {
@@ -159,11 +185,26 @@ void Window::show_recording(const QString& path) {
 void Window::show_board() {
     inspector_ = Inspector(microtesla_per_count_);
     set_default_zero();
+    show_overview();
     refresh();
 }
 
 void Window::set_default_zero() {
     inspector_.set_zero(player_.scans(), std::min(player_.start() + kDefaultZero, player_.end()));
+}
+
+void Window::show_overview() {
+    timeline_->set_overview(overview(player_.scans(), inspector_), seconds(player_.end()));
+}
+
+double Window::seconds(Time t) const {
+    return std::chrono::duration<double>(t - player_.start()).count();
+}
+
+void Window::go_to(double seconds) {
+    const std::chrono::duration<double> from_start(seconds);
+    player_.go_to(player_.start() + std::chrono::duration_cast<Time::duration>(from_start));
+    refresh();
 }
 
 // --------------------------------------------------------------------------------- what it shows
@@ -175,6 +216,7 @@ void Window::set_dark(bool dark) {
     board_view_->set_theme(theme());
     axes_plot_->set_theme(theme());
     sensors_plot_->set_theme(theme());
+    timeline_->set_theme(theme());
     refresh();
 }
 
@@ -199,6 +241,7 @@ void Window::refresh() {
     show_axes();
     show_changes();
     show_status();
+    timeline_->set_positions(seconds(player_.now()), seconds(inspector_.zero_time()));
 }
 
 /// What to say when there is nothing to show.

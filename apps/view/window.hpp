@@ -7,6 +7,7 @@
 #include "player.hpp"
 #include "plot.hpp"
 #include "theme.hpp"
+#include "timeline.hpp"
 
 #include <QMainWindow>
 
@@ -31,11 +32,16 @@ private:
     QWidget* build_header();
     QWidget* build_board();
     QWidget* build_side();
+    QWidget* build_player();
+    void add_keys();
 
     // The recording and the moment
     void show_recording(const QString& path);
     void show_board();
+    void show_overview();
     void set_default_zero();
+    void go_to(double seconds);
+    double seconds(magarray::Time t) const;  // from the start of the recording
 
     // What it shows
     void refresh();
@@ -60,5 +66,6 @@ private:
     Plot* axes_plot_ = nullptr;
     Plot* sensors_plot_ = nullptr;
     QLabel* findings_ = nullptr;
+    Timeline* timeline_ = nullptr;
     QLabel* status_ = nullptr;
 };
