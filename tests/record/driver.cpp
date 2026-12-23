@@ -235,6 +235,17 @@ TEST(Record, KeepsTheFileIfTheDiskIsFull) {
     EXPECT_EQ(content(file), kMessages);
 }
 
+TEST(Record, ShowsTheRateOnceASecond) {
+    const Boards boards;
+    const TemporaryFile file;
+    Recorder recorder({"--port", boards.port(), file.path()});
+    recorder.wait_for("recording");
+    boards.send(message(1));
+    recorder.wait_for("1 s        0 kB    0.2 kB/s");
+    recorder.wait_for("2 s        0 kB    0.0 kB/s");  // nothing came in the second one
+    EXPECT_EQ(std::ranges::count(recorder.messages(), '\r'), 2);
+}
+
 TEST(Record, SaysThatBytesWereLost) {
     const Boards boards;
     const TemporaryFile file;
