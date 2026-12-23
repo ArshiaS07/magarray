@@ -18,5 +18,5 @@ endfunction()
 
 # The decoder needs the standard library only. That it cannot open a file or a port is the reason why
 # raw_file is a library of its own.
-magarray_add_part(decoder frames.cpp)
+magarray_add_part(decoder frames.cpp scans.cpp)
 magarray_add_part(raw_file raw_file.cpp)

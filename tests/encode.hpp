@@ -1,8 +1,11 @@
 // The boards' messages, made for tests.
 #pragma once
 
+#include <magarray/scans.hpp>
+
 #include <tests/bytes.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -31,6 +34,24 @@ inline Bytes frame(int board, const Bytes& payload, int type = 0x54) {
 
 inline Bytes envelope(int channel, const Bytes& content) {
     return message(bytes({0xAD, 0x69}), 0xAA, channel, content);
+}
+
+using Readings = std::array<Counts, kSensors>;
+
+/// The payload of a scan.
+inline Bytes scan_payload(std::uint32_t ticks, const Readings& readings) {
+    Bytes out = number(ticks);
+    for (std::size_t sensor = 0; sensor < kSensors; ++sensor) {
+        const auto [x, y, z] = readings[sensor];
+        out = out + bytes({static_cast<int>(sensor)}) + number(x) + number(y) + number(z) +
+              number(static_cast<std::int16_t>(-x / 8));
+    }
+    return out;
+}
+
+/// A scan as it comes out of the central board.
+inline Bytes scan(std::uint32_t ticks, const Readings& readings, int board = 0, int channel = 1) {
+    return envelope(channel, frame(board, scan_payload(ticks, readings)));
 }
 
 }  // namespace magarray::test
