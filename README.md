@@ -1,7 +1,11 @@
 # magarray
 
-Records what a board of 25 magnetometers sends (5 × 5 ST LIS3MDL, 80 scans per second): every byte, with the time it
-arrived. Nothing is decoded, so a mistake in a decoder can never cost a recording.
+Records what a board of 25 magnetometers sends (5 × 5 ST LIS3MDL, 80 scans per second), and reads the recordings.
+
+- `magarray-record` stores every byte with the time it arrived. It decodes nothing, so a mistake in a decoder can never
+  cost a recording.
+- `magarray-info` tells what is in a recording and how each sensor did.
+- The library turns the bytes into scans, for other programs.
 
 ## Build
 
@@ -13,7 +17,7 @@ git submodule update --init --recursive
 cmake --workflow --preset release
 ```
 
-This builds and tests everything. The program is then `build/release/apps/magarray-record`.
+This builds and tests everything. The programs are then in `build/release/apps/`.
 
 ## Record
 
@@ -46,25 +50,70 @@ the 80 messages per second that a board sends:
 
 The USB adapter comes on top. It works in steps of 1 ms, the length of a USB frame.
 
-## Use the library
+## Look at a recording
 
-`magarray::raw_file` reads and writes recordings, see `magarray/raw_file.hpp`:
+```
+$ magarray-info FILE.bsr
+...
+board 0 on channel 1: 3199 scans in 40.0 s, judged in 8 parts
+
+sensor  readings   noise at rest [uT]   largest
+         per s       x     y     z       [uT]
+     0     40.7    0.39  0.35  0.30     409.3   saturated in 4
+     1     40.7    0.36  0.43  0.30     405.2   saturated in 2
+     2     38.8    0.33  0.42  0.30     294.1
+...
+```
+
+It judges each sensor in parts of up to 5 s, and calls it
+
+- **silent**: no new reading for half a second;
+- **saturated**: a reading of 3.4 gauss (340 µT) or more. From there on the board's numbers have two meanings;
+- **stuck** or **noisy** on an axis: less than a quarter or more than 1.75 times the usual noise, which is the median of
+  the sensors at rest.
+
+Noise is only judged while the field does not change, and best in a recording at rest: a slowly moving magnet can make a
+good sensor look noisy in some parts.
+
+The scale is 8000 counts per gauss. `--counts-per-gauss N` takes another one.
+
+## Use the library
 
 ```cpp
 #include <magarray/raw_file.hpp>
+#include <magarray/scans.hpp>
 
 auto file = magarray::RawFileReader::open("board.bsr");
 if (!file) {
     std::println(stderr, "{}", file.error());
     return 1;
 }
+magarray::ScanDecoder decoder;
 while (const auto chunk = file->next()) {
-    // chunk->arrival, chunk->bytes
+    for (const magarray::Scan& scan : decoder.decode(*chunk)) {
+        // scan.time, scan.readings[sensor][axis], scan.updated[sensor]
+    }
 }
+// decoder.report() counts what was lost or damaged.
 ```
 
-With CMake: `add_subdirectory(magarray)` and link it. Then the programs and the tests are not built, and the submodules
-are not needed. The layout of the files is in [docs/raw-file.md](docs/raw-file.md).
+| Library | Task | Needs |
+|---|---|---|
+| `magarray::decoder` | bytes to messages (`frames.hpp`) to scans (`scans.hpp`) | the standard library, no files and no ports |
+| `magarray::raw_file` | reads and writes recordings of the serial line | |
+| `magarray::monitor` | how the sensors are doing | `decoder` |
+
+With CMake: `add_subdirectory(magarray)` and link what is needed. Then the programs and the tests are not built, and the
+submodules are not needed.
+
+The library hands out counts, along each sensor's own axes, as the board sent them. It knows nothing about magnets,
+calibration or positions.
+
+## Documents
+
+- [docs/protocol.md](docs/protocol.md): what the boards send, with its scale, range and noise, where the sensors are, and
+  how each of these is known.
+- [docs/raw-file.md](docs/raw-file.md): the layout of a recording.
 
 ## Develop
 
@@ -75,8 +124,8 @@ cmake --workflow --preset tidy            clang-tidy on every file
 pre-commit run --all-files                formatting
 ```
 
-A unit test lies beside its source, `raw_file.test.cpp` beside `raw_file.cpp`. `tests/record` runs `magarray-record` on
-a pseudo-terminal.
+A unit test lies beside its source, `scans.test.cpp` beside `scans.cpp`. `tests/captures` runs recordings of real boards
+through the whole library, and `tests/record` runs `magarray-record` on a pseudo-terminal.
 
 ## License
 

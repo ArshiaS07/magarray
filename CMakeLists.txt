@@ -1,4 +1,4 @@
-# magarray: records what the magnetometer boards send.
+# magarray: records what the magnetometer boards send, and reads the recordings.
 
 cmake_minimum_required(VERSION 3.25)
 project(magarray VERSION 0.1.0 LANGUAGES CXX)
