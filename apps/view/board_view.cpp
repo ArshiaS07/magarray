@@ -5,6 +5,7 @@
 #include <QHelpEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QTextOption>
 #include <QToolTip>
 
 #include <algorithm>
@@ -67,9 +68,15 @@ void BoardView::select(std::size_t sensor) {
     update();
 }
 
+void BoardView::turn() {
+    quarters_ = (quarters_ + 1) % 4;
+    update();
+}
+
 QRectF BoardView::board_area() const {
-    const double wide = kSide * kColumnPitch;
-    const double high = kSide * kRowPitch;
+    const bool upright = quarters_ % 2 == 0;
+    const double wide = kSide * (upright ? kColumnPitch : kRowPitch);
+    const double high = kSide * (upright ? kRowPitch : kColumnPitch);
     const QRectF space = QRectF(rect()).adjusted(0, kHeadline, -kScale, 0);
     const double scale =
         std::min((space.width() - 2 * kMargin) / wide, (space.height() - 2 * kMargin) / high);
@@ -79,9 +86,14 @@ QRectF BoardView::board_area() const {
 }
 
 QRectF BoardView::tile(std::size_t sensor) const {
-    // Sensors 0 to 4 are the first row from the left.
-    const int row = static_cast<int>(sensor) / kSide;
-    const int column = static_cast<int>(sensor) % kSide;
+    // Sensors 0 to 4 are the first row from the left, beginning at the processor's corner.
+    int row = static_cast<int>(sensor) / kSide;
+    int column = static_cast<int>(sensor) % kSide;
+    for (int i = 0; i < quarters_; ++i) {
+        const int before = row;
+        row = column;
+        column = kSide - 1 - before;
+    }
     const QRectF tiles = board_area().adjusted(kMargin, kMargin, -kMargin, -kMargin);
     const double width = tiles.width() / kSide;
     const double height = tiles.height() / kSide;
@@ -138,6 +150,7 @@ void BoardView::paintEvent(QPaintEvent* /*event*/) {
     painter.setPen(QPen(theme_->axis, 1));
     painter.setBrush(theme_->surface);
     painter.drawRoundedRect(board_area().adjusted(0.5, 0.5, -0.5, -0.5), 12, 12);
+    draw_processor(painter);
     for (std::size_t sensor = 0; sensor < kSensors; ++sensor) {
         draw_tile(painter, sensor);
     }
@@ -182,6 +195,29 @@ void BoardView::draw_scale(QPainter& painter, const Scale& scale) const {
         painter.drawText(QRectF(bar.right() + 8, y - 9, 44, 18), Qt::AlignLeft | Qt::AlignVCenter,
                          QString::number(tick));
     }
+}
+
+/// Marks the corner that tells how the board lies.
+void BoardView::draw_processor(QPainter& painter) const {
+    const QRectF board = board_area();
+    const bool right = quarters_ == 1 || quarters_ == 2;
+    const bool bottom = quarters_ == 2 || quarters_ == 3;
+    const double x = right ? board.right() - kMargin - 12 : board.left() + kMargin;
+    const double y = bottom ? board.bottom() - kMargin / 2 : board.top() + kMargin / 2;
+
+    painter.setPen(QPen(theme_->muted, 1.5));
+    for (const double offset : {-3.0, 0.0, 3.0}) {
+        painter.drawLine(QPointF(x, y + offset), QPointF(x + 12, y + offset));
+    }
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(theme_->muted);
+    painter.drawRoundedRect(QRectF(x + 2.5, y - 5, 7, 10), 1.5, 1.5);
+
+    painter.setPen(theme_->muted);
+    painter.setFont(scaled(font(), 0.85));
+    const QRectF text = right ? QRectF(x - 126, y - 9, 120, 18) : QRectF(x + 18, y - 9, 120, 18);
+    const Qt::Alignment side = right ? Qt::AlignRight : Qt::AlignLeft;
+    painter.drawText(text, "processor", QTextOption(side | Qt::AlignVCenter));
 }
 
 void BoardView::draw_tile(QPainter& painter, std::size_t sensor) const {
@@ -235,9 +271,14 @@ void BoardView::draw_needle(QPainter& painter, QRectF area, const Vector& v,
         return;
     }
     // A sensor's x points up in this drawing, y to the right and z into the board.
-    const double right = v[1] / size;
-    const double up = v[0] / size;
+    double right = v[1] / size;
+    double up = v[0] / size;
     const bool to_the_viewer = v[2] < 0;
+    for (int i = 0; i < quarters_; ++i) {
+        const double before = right;
+        right = up;
+        up = -before;
+    }
 
     const QColor ink = ink_on(fill);
     const double radius = std::min(area.width(), area.height()) / 2;
@@ -252,10 +293,10 @@ void BoardView::draw_needle(QPainter& painter, QRectF area, const Vector& v,
     painter.drawEllipse(tip, 3.5, 3.5);
 }
 
-/// What a full and a hollow tip mean, in the margin of the board.
+/// What a full and a hollow tip mean, in the margin of the board that the processor leaves free.
 void BoardView::draw_needle_key(QPainter& painter) const {
     const QRectF board = board_area();
-    const double y = board.bottom() - kMargin / 2;
+    const double y = quarters_ < 2 ? board.bottom() - kMargin / 2 : board.top() + kMargin / 2;
     painter.setFont(scaled(font(), 0.85));
     double x = board.left() + kMargin;
     for (const bool full : {true, false}) {

@@ -25,6 +25,9 @@ public:
 
     void select(std::size_t sensor);
 
+    /// Turns the drawing by a quarter, clockwise.
+    void turn();
+
     QSize sizeHint() const override { return {720, 640}; }
     QSize minimumSizeHint() const override { return {360, 380}; }
 
@@ -44,6 +47,7 @@ private:
 
     void draw_headline(QPainter& painter) const;
     void draw_scale(QPainter& painter, const Scale& scale) const;
+    void draw_processor(QPainter& painter) const;
     void draw_needle_key(QPainter& painter) const;
     void draw_tile(QPainter& painter, std::size_t sensor) const;
     void draw_needle(QPainter& painter, QRectF area, const magarray::Vector& v,
@@ -58,4 +62,5 @@ private:
     std::optional<BoardValues> values_;
     QString notice_;
     std::size_t selected_ = 0;
+    int quarters_ = 0;
 };
