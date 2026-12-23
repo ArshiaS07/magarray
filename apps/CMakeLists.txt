@@ -6,3 +6,7 @@ add_library(magarray_serial_port STATIC serial_port.cpp)
 target_link_libraries(magarray_serial_port
     PUBLIC magarray::raw_file
     PRIVATE pl::serial_posix magarray_options)
+
+add_executable(magarray-record record.cpp)
+target_compile_definitions(magarray-record PRIVATE MAGARRAY_VERSION="${PROJECT_VERSION}")
+target_link_libraries(magarray-record PRIVATE magarray_serial_port magarray_options)
