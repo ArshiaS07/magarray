@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <string>
 
 namespace magarray {
 
@@ -36,6 +37,9 @@ struct SensorCheck {
     Vector noise{};        ///< of one reading, counts rms
     bool at_rest = false;  ///< the field did not change, so that `noise` is the sensor's own
 };
+
+/// "ok", "silent", "saturated", "stuck x", "noisy x".
+std::string to_string(const SensorCheck& check);
 
 struct BoardCheck {
     std::array<SensorCheck, kSensors> sensors;

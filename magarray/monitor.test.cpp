@@ -164,6 +164,14 @@ TEST(CheckBoard, DoesNotJudgeFromTooLittle) {
     }
 }
 
+TEST(SensorCheck, HasAWordForEveryState) {
+    EXPECT_EQ(to_string({}), "ok");
+    EXPECT_EQ(to_string({.state = SensorState::silent}), "silent");
+    EXPECT_EQ(to_string({.state = SensorState::saturated}), "saturated");
+    EXPECT_EQ(to_string({.state = SensorState::stuck, .axis = 2}), "stuck z");
+    EXPECT_EQ(to_string({.state = SensorState::noisy, .axis = 0}), "noisy x");
+}
+
 TEST(Between, TakesTheEndAndNotTheBeginning) {
     const auto scans = Board().run(1);
     EXPECT_THAT(between(scans, kStart, kStart + 25ms), SizeIs(2));

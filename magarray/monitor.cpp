@@ -7,6 +7,8 @@
 #include <functional>
 #include <iterator>
 #include <ranges>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace magarray {
@@ -128,6 +130,22 @@ std::array<Vector, kSensors> mean_readings(std::span<const Scan> scans) {
         }
     }
     return means;
+}
+
+std::string to_string(const SensorCheck& check) {
+    switch (check.state) {
+    case SensorState::ok:
+        return "ok";
+    case SensorState::silent:
+        return "silent";
+    case SensorState::saturated:
+        return "saturated";
+    case SensorState::stuck:
+        return std::string("stuck ") + "xyz"[check.axis];
+    case SensorState::noisy:
+        return std::string("noisy ") + "xyz"[check.axis];
+    }
+    std::unreachable();
 }
 
 BoardCheck check_board(std::span<const Scan> scans) {
