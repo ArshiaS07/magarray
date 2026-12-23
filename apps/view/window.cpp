@@ -5,6 +5,7 @@
 
 #include <QApplication>
 #include <QButtonGroup>
+#include <QComboBox>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -85,6 +86,8 @@ Window::Window(Player player, const QString& path, double microtesla_per_count)
     select(selected_);
     set_dark(false);
     show_recording(path);
+    connect(&timer_, &QTimer::timeout, this, &Window::tick);
+    timer_.start(33ms);  // 30 pictures per second
 }
 
 QWidget* Window::build_header() {
@@ -147,9 +150,27 @@ QWidget* Window::build_side() {
 QWidget* Window::build_player() {
     auto* player = new QWidget(this);
     auto* layout = new_layout<QHBoxLayout>(player, 6);
+    play_ = new_button("Play", "Play or stop", Qt::Key_Space, player);
+    play_->setCheckable(true);
+    connect(play_, &QPushButton::clicked, this, [this](bool on) {
+        on ? player_.play() : player_.pause();
+        refresh();
+    });
+    layout->addWidget(play_, 0, Qt::AlignTop);
+
     timeline_ = new Timeline(player);
     connect(timeline_, &Timeline::moved, this, &Window::go_to);
     layout->addWidget(timeline_, 1);
+
+    speed_ = new QComboBox(player);
+    speed_->setFocusPolicy(Qt::NoFocus);
+    speed_->setToolTip("Speed");
+    for (const double speed : {0.1, 0.5, 1.0, 2.0, 5.0, 20.0}) {
+        speed_->addItem(QString("%1×").arg(speed), speed);
+    }
+    speed_->setCurrentText("1×");
+    layout->addWidget(speed_, 0, Qt::AlignTop);
+
     return player;
 }
 
@@ -207,6 +228,14 @@ void Window::go_to(double seconds) {
     refresh();
 }
 
+void Window::tick() {
+    const auto now = std::chrono::steady_clock::now();
+    const auto passed = (now - std::exchange(last_tick_, now)) * speed_->currentData().toDouble();
+    if (player_.advance(std::chrono::duration_cast<Time::duration>(passed))) {
+        refresh();
+    }
+}
+
 // --------------------------------------------------------------------------------- what it shows
 
 void Window::set_dark(bool dark) {
@@ -241,6 +270,10 @@ void Window::refresh() {
     show_axes();
     show_changes();
     show_status();
+
+    const bool playing = player_.state() == Player::State::playing;
+    play_->setChecked(playing);
+    play_->setText(playing ? "Stop" : "Play");
     timeline_->set_positions(seconds(player_.now()), seconds(inspector_.zero_time()));
 }
 

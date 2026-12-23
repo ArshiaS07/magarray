@@ -46,6 +46,11 @@ QImage picture_of(Window& window) {
     return window.grab().toImage();
 }
 
+/// Waits for it, 5 s at most. After a click, a button fades to its new look.
+void expect_picture(Window& window, const QImage& expected) {
+    EXPECT_TRUE(QTest::qWaitFor([&] { return picture_of(window) == expected; }));
+}
+
 void press(Window& window, Qt::Key key) {
     window.show();
     ASSERT_TRUE(QTest::qWaitForWindowActive(&window)) << "else it gets no keys";
@@ -77,10 +82,18 @@ TEST(Window, EveryKeyWorks) {
     }
 }
 
+TEST(Window, PlaysAndStopsAtTheEnd) {
+    Window at_the_end(player_of(kBoard, 10s), kBoard, kScale);
+    Window window(player_of(kBoard, 2s), kBoard, kScale);
+    ASSERT_FALSE(picture_of(window) == picture_of(at_the_end));
+    press(window, Qt::Key_Space);
+    expect_picture(window, picture_of(at_the_end));
+}
+
 TEST(Window, SaysWhenBytesAreNoScans) {
     Window window(player_of(kNoBoard), kNoBoard, kScale);
     EXPECT_THAT(text_of(window), HasSubstr("no messages of a board"));
-    for (const Qt::Key key : {Qt::Key_Z, Qt::Key_Left, Qt::Key_4}) {
+    for (const Qt::Key key : {Qt::Key_Z, Qt::Key_Space, Qt::Key_Left, Qt::Key_4}) {
         press(window, key);
     }
 }

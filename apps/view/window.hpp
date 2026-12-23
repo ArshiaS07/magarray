@@ -10,11 +10,15 @@
 #include "timeline.hpp"
 
 #include <QMainWindow>
+#include <QTimer>
 
+#include <chrono>
 #include <cstddef>
 
 class QButtonGroup;
+class QComboBox;
 class QLabel;
+class QPushButton;
 
 class Window : public QMainWindow {
     Q_OBJECT
@@ -40,6 +44,7 @@ private:
     void show_board();
     void show_overview();
     void set_default_zero();
+    void tick();
     void go_to(double seconds);
     double seconds(magarray::Time t) const;  // from the start of the recording
 
@@ -59,6 +64,9 @@ private:
     std::size_t selected_ = magarray::kSensors / 2;
     bool dark_ = false;
 
+    QTimer timer_;
+    std::chrono::steady_clock::time_point last_tick_ = std::chrono::steady_clock::now();
+
     QLabel* title_ = nullptr;
     QButtonGroup* looks_ = nullptr;
     BoardView* board_view_ = nullptr;
@@ -66,6 +74,8 @@ private:
     Plot* axes_plot_ = nullptr;
     Plot* sensors_plot_ = nullptr;
     QLabel* findings_ = nullptr;
+    QPushButton* play_ = nullptr;
     Timeline* timeline_ = nullptr;
+    QComboBox* speed_ = nullptr;
     QLabel* status_ = nullptr;
 };
