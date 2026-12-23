@@ -10,6 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(MAGARRAY_WARNINGS_AS_ERRORS "Treat warnings in magarray's own targets as errors" ${PROJECT_IS_TOP_LEVEL})
 set(MAGARRAY_SANITIZERS "" CACHE STRING "Sanitizers for magarray's own targets, e.g. address,undefined")
+option(MAGARRAY_BUILD_APPS "Build the programs (needs the submodules)" ${PROJECT_IS_TOP_LEVEL})
 option(MAGARRAY_BUILD_TESTS "Build the tests (needs GoogleTest)" ${PROJECT_IS_TOP_LEVEL})
 
 # Linked PRIVATE into magarray's own targets.
@@ -30,3 +31,6 @@ if(MAGARRAY_BUILD_TESTS)
 endif()
 
 add_subdirectory(magarray)
+if(MAGARRAY_BUILD_APPS)
+    add_subdirectory(apps)
+endif()
