@@ -117,14 +117,16 @@ Outcome record(SerialPort& port, RawFileWriter& file, Seconds length) {
 }
 
 int run(const Options& options) {
-    auto port = SerialPort::open(options.port, kBaud);
-    if (!port) {
-        std::println(stderr, "{}", port.error());
-        return 1;
-    }
+    // The file first: it holds the beginning of the recording, and the port takes times at once.
     auto file = RawFileWriter::create(options.file, note(options.port));
     if (!file) {
         std::println(stderr, "{}", file.error());
+        return 1;
+    }
+    auto port = SerialPort::open(options.port, kBaud);
+    if (!port) {
+        std::filesystem::remove(options.file);
+        std::println(stderr, "{}", port.error());
         return 1;
     }
     std::println(stderr, "recording {}, Ctrl-C ends it", options.port);
