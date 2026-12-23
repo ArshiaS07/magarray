@@ -63,7 +63,8 @@ sends the last reading of each. A reading is therefore
   three numbers changed. Two equal readings in a row cannot be told from a repeat; with the noise of these sensors they
   are rare.
 - **old** by 0 to 12.5 ms when a scan first shows it. Together with the time inside the chip and the boards it arrives
-  about 38 ms after the moment it describes.
+  about 14 ms after the moment it describes: the readings lag 13.6 ms (sd 0.2 ms, 12 swings) behind the gyroscope of an
+  IMU that moved with the magnet **[R]**.
 - **torn**, rarely: 0.13 % of the new readings have z, or y and z, of a new measurement and the rest of the one before.
   The next scan shows the new one whole, in every case.
 
