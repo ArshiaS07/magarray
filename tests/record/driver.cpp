@@ -1,6 +1,7 @@
 // magarray-record as a whole, with a pseudo-terminal in place of the central board.
 #include <magarray/raw_file.hpp>
 
+#include <tests/boards.hpp>
 #include <tests/bytes.hpp>
 #include <tests/files.hpp>
 
@@ -17,8 +18,6 @@
 #include <array>
 #include <chrono>
 #include <csignal>
-#include <cstdint>
-#include <cstdlib>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -35,38 +34,6 @@ using testing::Not;
 using testing::StartsWith;
 
 namespace {
-
-/// The boards' end of the line.
-class Boards {
-public:
-    Boards() : line_(posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC)) {
-        EXPECT_EQ(grantpt(line_), 0);
-        EXPECT_EQ(unlockpt(line_), 0);
-        std::array<char, 64> name{};
-        EXPECT_EQ(ptsname_r(line_, name.data(), name.size()), 0);
-        port_ = name.data();
-    }
-    ~Boards() { unplug(); }
-    Boards(const Boards&) = delete;
-    Boards& operator=(const Boards&) = delete;
-
-    const std::string& port() const { return port_; }
-
-    void send(const Bytes& bytes) const {
-        EXPECT_EQ(write(line_, bytes.data(), bytes.size()), std::ssize(bytes));
-    }
-
-    void unplug() {
-        if (line_ >= 0) {
-            close(line_);
-            line_ = -1;
-        }
-    }
-
-private:
-    int line_;
-    std::string port_;
-};
 
 /// The program while it runs.
 class Recorder {
@@ -160,11 +127,6 @@ Bytes content(const TemporaryFile& file) {
         bytes = bytes + chunk->bytes;
     }
     return bytes;
-}
-
-/// As long as a scan of a board. The recorder does not look into it.
-Bytes message(int value) {
-    return Bytes(245, static_cast<std::byte>(value));
 }
 
 const Bytes kMessages = message(1) + message(2);
