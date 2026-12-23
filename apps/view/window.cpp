@@ -117,6 +117,7 @@ QWidget* Window::build_board() {
     buttons->addStretch(1);
     auto* zero = new_button("Set zero", "Take the last 2 s as the zero", Qt::Key_Z, left);
     connect(zero, &QPushButton::clicked, this, [this] {
+        own_zero_ = true;
         inspector_.set_zero(player_.scans(), player_.now());
         show_overview();
         refresh();
@@ -171,6 +172,14 @@ QWidget* Window::build_player() {
     speed_->setCurrentText("1×");
     layout->addWidget(speed_, 0, Qt::AlignTop);
 
+    live_ = new_button("Live", "Go to the end, and stay there while the file grows", Qt::Key_End,
+                       player);
+    live_->setCheckable(true);
+    connect(live_, &QPushButton::clicked, this, [this](bool on) {
+        on ? player_.follow() : player_.pause();
+        refresh();
+    });
+    layout->addWidget(live_, 0, Qt::AlignTop);
     return player;
 }
 
@@ -205,6 +214,7 @@ void Window::show_recording(const QString& path) {
 /// Begins afresh with the board that the player has chosen.
 void Window::show_board() {
     inspector_ = Inspector(microtesla_per_count_);
+    own_zero_ = false;
     set_default_zero();
     show_overview();
     refresh();
@@ -231,8 +241,22 @@ void Window::go_to(double seconds) {
 void Window::tick() {
     const auto now = std::chrono::steady_clock::now();
     const auto passed = (now - std::exchange(last_tick_, now)) * speed_->currentData().toDouble();
-    if (player_.advance(std::chrono::duration_cast<Time::duration>(passed))) {
+    const bool grew = player_.read_on();
+    if (grew) {
+        take_new_data();
+    }
+    if (player_.advance(std::chrono::duration_cast<Time::duration>(passed)) || grew) {
         refresh();
+    }
+}
+
+void Window::take_new_data() {
+    if (!own_zero_ && inspector_.zero_time() < player_.start() + kDefaultZero) {
+        set_default_zero();
+    }
+    // Every second is enough to see, and it takes 15 ms in a recording of 90 minutes.
+    if (seconds(player_.end()) >= timeline_->length() + 1) {
+        show_overview();
     }
 }
 
@@ -274,6 +298,7 @@ void Window::refresh() {
     const bool playing = player_.state() == Player::State::playing;
     play_->setChecked(playing);
     play_->setText(playing ? "Stop" : "Play");
+    live_->setChecked(player_.state() == Player::State::following);
     timeline_->set_positions(seconds(player_.now()), seconds(inspector_.zero_time()));
 }
 

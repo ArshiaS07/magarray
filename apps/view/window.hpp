@@ -45,6 +45,7 @@ private:
     void show_overview();
     void set_default_zero();
     void tick();
+    void take_new_data();
     void go_to(double seconds);
     double seconds(magarray::Time t) const;  // from the start of the recording
 
@@ -59,6 +60,7 @@ private:
     Player player_;
     double microtesla_per_count_;
     Inspector inspector_;
+    bool own_zero_ = false;  // set by the user, not the default one
 
     const Look* look_ = nullptr;
     std::size_t selected_ = magarray::kSensors / 2;
@@ -77,5 +79,6 @@ private:
     QPushButton* play_ = nullptr;
     Timeline* timeline_ = nullptr;
     QComboBox* speed_ = nullptr;
+    QPushButton* live_ = nullptr;
     QLabel* status_ = nullptr;
 };

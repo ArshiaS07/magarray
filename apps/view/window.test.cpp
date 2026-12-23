@@ -5,6 +5,9 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <tests/encode.hpp>
+#include <tests/files.hpp>
+
 #include <QApplication>
 #include <QImage>
 #include <QLabel>
@@ -16,6 +19,7 @@
 #include <string>
 
 using namespace magarray;
+using namespace magarray::test;
 using namespace std::chrono_literals;
 using testing::HasSubstr;
 
@@ -74,7 +78,7 @@ TEST(Window, EveryKeyWorks) {
     QImage last = picture_of(window);
     for (const Qt::Key key :
          {Qt::Key_2, Qt::Key_3, Qt::Key_4, Qt::Key_5, Qt::Key_1, Qt::Key_Home, Qt::Key_Right,
-          Qt::Key_Z, Qt::Key_Left, Qt::Key_PageDown, Qt::Key_PageUp}) {
+          Qt::Key_Z, Qt::Key_Left, Qt::Key_PageDown, Qt::Key_PageUp, Qt::Key_End}) {
         press(window, key);
         const QImage now = picture_of(window);
         EXPECT_FALSE(now == last) << "key " << QKeySequence(key).toString().toStdString();
@@ -93,9 +97,30 @@ TEST(Window, PlaysAndStopsAtTheEnd) {
 TEST(Window, SaysWhenBytesAreNoScans) {
     Window window(player_of(kNoBoard), kNoBoard, kScale);
     EXPECT_THAT(text_of(window), HasSubstr("no messages of a board"));
-    for (const Qt::Key key : {Qt::Key_Z, Qt::Key_Space, Qt::Key_Left, Qt::Key_4}) {
+    for (const Qt::Key key : {Qt::Key_Z, Qt::Key_Space, Qt::Key_Left, Qt::Key_End, Qt::Key_4}) {
         press(window, key);
     }
+}
+
+TEST(Window, FollowsAGrowingFile) {
+    const TemporaryFile file;
+    auto writer = RawFileWriter::create(file.path(), "{}").value();
+    const QString path = QString::fromStdString(file.path().string());
+    Player player = player_of(path);
+    player.follow();
+    Window window(std::move(player), path, kScale);
+    EXPECT_THAT(text_of(window), HasSubstr("Nothing has arrived yet"));
+
+    const auto add_scan = [&](Time::duration at) {
+        ASSERT_TRUE(writer.write({.arrival = Time(100s) + at, .bytes = scan(0, {})}));
+    };
+    const auto comes = [&window](const std::string& text) {
+        return QTest::qWaitFor([&] { return text_of(window).contains(text); });
+    };
+    add_scan(0s);
+    EXPECT_TRUE(comes("whole recording: 1 scans")) << text_of(window);
+    add_scan(1s);
+    EXPECT_TRUE(comes("whole recording: 2 scans")) << text_of(window);
 }
 
 }  // namespace
