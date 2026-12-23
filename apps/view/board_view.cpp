@@ -2,8 +2,10 @@
 
 #include "text.hpp"
 
+#include <QHelpEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QToolTip>
 
 #include <algorithm>
 
@@ -108,6 +110,26 @@ void BoardView::mousePressEvent(QMouseEvent* event) {
     }
 }
 
+bool BoardView::event(QEvent* event) {
+    if (event->type() != QEvent::ToolTip) {
+        return QWidget::event(event);
+    }
+    const auto* help = static_cast<QHelpEvent*>(event);
+    const auto sensor = sensor_at(help->pos());
+    if (!sensor || !values_) {
+        QToolTip::hideText();
+        return true;
+    }
+    const SensorValues& v = values_->sensors[*sensor];
+    QToolTip::showText(help->globalPos(),
+                       QString("Sensor %1: %2\nfield: %3\nchange: %4\npeak: %5")
+                           .arg(*sensor)
+                           .arg(state_sentence(v.check), quantity(size_of(v.field), "µT"),
+                                quantity(size_of(v.change), "µT"), quantity(v.peak, "µT")),
+                       this);
+    return true;
+}
+
 void BoardView::paintEvent(QPaintEvent* /*event*/) {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
@@ -185,6 +207,9 @@ void BoardView::draw_tile(QPainter& painter, std::size_t sensor) const {
     painter.setPen(faded(ink, 0.7F));
     painter.setFont(scaled(font(), 0.9));
     painter.drawText(inside, Qt::AlignLeft | Qt::AlignTop, QString::number(sensor));
+    if (values_ && v.check.state != SensorState::ok) {
+        draw_state(painter, area, v.check, ink);
+    }
 
     if (readable && shows_needles()) {
         if (const auto direction = look_->needle(v)) {
@@ -264,4 +289,27 @@ void BoardView::draw_noise(QPainter& painter, QRectF area, const SensorValues& v
     const double usual = bars.bottom() - bars.height() / kFullScale;
     painter.setPen(QPen(theme_->ink, 1));
     painter.drawLine(QPointF(bars.left(), usual), QPointF(bars.right(), usual));
+}
+
+void BoardView::draw_state(QPainter& painter, QRectF tile, const SensorCheck& check,
+                           const QColor& ink) const {
+    constexpr double kRadius = 8;
+    const QRectF mark(tile.right() - 2 * kRadius - 5, tile.top() + 5, 2 * kRadius, 2 * kRadius);
+    const QColor color = state_color(*theme_, check.state);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+    painter.drawEllipse(mark);
+    painter.setPen(ink_on(color));
+    painter.setFont(scaled(font(), 0.95, QFont::Bold));
+    painter.drawText(mark, Qt::AlignCenter, check.state == SensorState::silent ? "×" : "!");
+
+    painter.setFont(scaled(font(), 0.85, QFont::DemiBold));
+    const QString word = QString::fromStdString(to_string(check));
+    const double width = painter.fontMetrics().horizontalAdvance(word);
+    const double left = mark.left() - 4 - width;
+    if (left > tile.left() + 24) {
+        painter.setPen(ink);
+        painter.drawText(QRectF(left, mark.top(), width + 2, mark.height()), Qt::AlignVCenter,
+                         word);
+    }
 }

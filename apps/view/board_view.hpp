@@ -34,6 +34,7 @@ signals:
 protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
+    bool event(QEvent* event) override;
 
 private:
     QRectF board_area() const;
@@ -49,6 +50,8 @@ private:
                      const QColor& fill) const;
     void draw_noise(QPainter& painter, QRectF area, const SensorValues& v,
                     const magarray::Vector& usual_noise) const;
+    void draw_state(QPainter& painter, QRectF tile, const magarray::SensorCheck& check,
+                    const QColor& ink) const;
 
     const Theme* theme_ = &light_theme();
     const Look* look_ = &looks().front();
