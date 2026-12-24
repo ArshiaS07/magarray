@@ -1,9 +1,7 @@
 # magarray
 
-Records what a board of 25 magnetometers sends (5 × 5 ST LIS3MDL, 80 scans per second), and reads the recordings.
+Reads what a board of 25 magnetometers sends (5 × 5 ST LIS3MDL, 80 scans per second).
 
-- `magarray-record` stores every byte with the time it arrived. It decodes nothing, so a mistake in a decoder can never
-  cost a recording.
 - `magarray-view` shows a recording in a window, also while it is being made.
 - `magarray-info` tells in text what is in a recording and how each sensor did.
 - The library turns the bytes into scans, for other programs.
@@ -16,43 +14,32 @@ Linux, a C++23 compiler (tested with GCC 15 and Clang 21), CMake 3.25, Ninja. On
 
 ```
 sudo apt install g++ cmake ninja-build libgtest-dev libgmock-dev qt6-base-dev
-git submodule update --init --recursive
+git submodule update --init
 cmake --workflow --preset release
 ```
 
 This builds and tests everything. The programs are then in `build/release/apps/`. With `-DMAGARRAY_BUILD_APPS=OFF` only
-the library is built, which needs neither Qt nor the submodules.
+the library and its tests are built, without Qt.
 
 ## Record
 
+[pl-record](https://github.com/ArshiaS07/pl-record) stores every byte with the time at which it arrived. It decodes
+nothing, so a mistake in a decoder can never cost a recording.
+
 ```
-magarray-record FILE.bsr                  until Ctrl-C
-magarray-record --seconds 60 FILE.bsr     for 60 s
+pl-record --device magarray --baud 921600 --dtr off --rts off \
+    --port /dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0 \
+    board.bsr
 ```
 
-The file is always a new one, and it is good at any moment: if the port is lost, the disk is full or the program is
-killed, everything before that is there.
+It ends with Ctrl-C. The port is the CP2102 adapter of the central board. What DTR and RTS do there is not known, and
+all recordings so far were made with both off.
 
 The line on the screen shows the rate. One board sends 19.6 kB/s. A few hundred bytes per second are only the noise of
 an open line: the board has no power, or a wire is loose.
 
-`--port PATH` takes another port than the CP2102 adapter of the central board.
-
 If the recorder ends at once with `Input/output error`, the adapter does not answer the computer. Unplug it and plug it
 in again, or run `usbreset 10c4:ea60` (package usbutils), which does the same.
-
-### How late the arrival times are
-
-A thread of its own waits for the bytes, reads them and takes the time right after that. What the program does
-meanwhile, such as waiting for the disk, does not make a time late. On a pseudo-terminal in place of the adapter, with
-the 80 messages per second that a board sends:
-
-| | messages | mean | 99 % | largest |
-|---|---|---|---|---|
-| idle computer | 1600 | 0.25 ms | 0.35 ms | 2.2 ms |
-| all processors busy | 3200 | 0.64 ms | 1.83 ms | 7.9 ms |
-
-The USB adapter comes on top. It works in steps of 1 ms, the length of a USB frame.
 
 ## Look at a recording
 
@@ -61,8 +48,7 @@ magarray-view FILE.bsr                    plays it
 magarray-view --follow FILE.bsr           stays at the end of a recording that is still being made
 ```
 
-So to see the board live, run `magarray-record board.bsr` in one terminal and `magarray-view --follow board.bsr` in
-another.
+So to see the board live, run the recorder in one terminal and `magarray-view --follow board.bsr` in another.
 
 The tiles show the sensors as they lie on the board, seen from the side of the chips:
 
@@ -126,10 +112,10 @@ good sensor look noisy in some parts.
 ## Use the library
 
 ```cpp
-#include <magarray/raw_file.hpp>
 #include <magarray/scans.hpp>
+#include <pl_record.hpp>
 
-auto file = magarray::RawFileReader::open("board.bsr");
+auto file = pl::record::Reader::open("board.bsr");
 if (!file) {
     std::println(stderr, "{}", file.error());
     return 1;
@@ -146,11 +132,10 @@ while (const auto chunk = file->next()) {
 | Library | Task | Needs |
 |---|---|---|
 | `magarray::decoder` | bytes to messages (`frames.hpp`) to scans (`scans.hpp`) | the standard library, no files and no ports |
-| `magarray::raw_file` | reads and writes recordings of the serial line | |
 | `magarray::monitor` | how the sensors are doing | `decoder` |
 
 With CMake: `add_subdirectory(magarray)` and link what is needed. Then the programs and the tests are not built, and
-neither Qt nor the submodules are needed.
+neither Qt nor the submodule is needed.
 
 The library hands out counts, along each sensor's own axes, as the board sent them. It knows nothing about magnets,
 calibration or positions.
@@ -159,7 +144,7 @@ calibration or positions.
 
 - [docs/protocol.md](docs/protocol.md): what the boards send, with its scale, range and noise, where the sensors are, and
   how each of these is known.
-- [docs/raw-file.md](docs/raw-file.md): the layout of a recording.
+- [format.md of pl-record](https://github.com/ArshiaS07/pl-record/blob/main/docs/format.md): the layout of a recording.
 
 ## Develop
 
@@ -171,7 +156,7 @@ pre-commit run --all-files                formatting
 ```
 
 A unit test lies beside its source, `scans.test.cpp` beside `scans.cpp`. `tests/captures` runs recordings of real boards
-through the whole library, and `tests/record` runs `magarray-record` on a pseudo-terminal.
+through the whole library.
 
 ## License
 

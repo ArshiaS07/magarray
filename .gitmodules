@@ -1,3 +1,3 @@
-[submodule "external/pl-serial"]
-	path = external/pl-serial
-	url = ../pl-serial
+[submodule "external/pl-record"]
+	path = external/pl-record
+	url = ../pl-record

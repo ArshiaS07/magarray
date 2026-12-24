@@ -1,6 +1,6 @@
 #include "player.hpp"
 
-#include <magarray/raw_file.hpp>
+#include <pl_record.hpp>
 
 #include <tests/encode.hpp>
 #include <tests/files.hpp>
@@ -24,13 +24,13 @@ constexpr Time kStart{100s};
 class GrowingFile {
 public:
     void add_scan(Time::duration at, int board = 0) {
-        ASSERT_TRUE(writer_.write({.arrival = kStart + at, .bytes = scan(0, {}, board)}));
+        ASSERT_TRUE(writer_.write(kStart + at, scan(0, {}, board)));
     }
     Recording open() const { return Recording::open(file_.path()).value(); }
 
 private:
     TemporaryFile file_;
-    RawFileWriter writer_ = RawFileWriter::create(file_.path(), "{}").value();
+    pl::record::Writer writer_ = pl::record::Writer::create(file_.path(), "{}").value();
 };
 
 class PlayerTest : public testing::Test {

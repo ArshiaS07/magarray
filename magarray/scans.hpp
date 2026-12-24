@@ -1,7 +1,6 @@
 // Bytes to scans: what the boards measured, as they send it.
 #pragma once
 
-#include <magarray/chunk.hpp>
 #include <magarray/frames.hpp>
 
 #include <algorithm>
@@ -17,6 +16,9 @@
 namespace magarray {
 
 constexpr std::size_t kSensors = 25;
+
+/// A moment on the PC's steady clock.
+using Time = std::chrono::steady_clock::time_point;
 
 /// 8000 counts are 1 gauss (100 uT). docs/protocol.md says how this is known.
 constexpr double kCountsPerGauss = 8000;

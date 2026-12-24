@@ -2,6 +2,8 @@
 
 #include "window.hpp"
 
+#include <pl_record.hpp>
+
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -114,7 +116,7 @@ TEST(Window, BeginsAfreshWithAnotherRecording) {
 
 TEST(Window, FollowsAGrowingFile) {
     const TemporaryFile file;
-    auto writer = RawFileWriter::create(file.path(), "{}").value();
+    auto writer = pl::record::Writer::create(file.path(), "{}").value();
     const QString path = QString::fromStdString(file.path().string());
     Player player = player_of(path);
     player.follow();
@@ -122,7 +124,7 @@ TEST(Window, FollowsAGrowingFile) {
     EXPECT_THAT(text_of(window), HasSubstr("Nothing has arrived yet"));
 
     const auto add_scan = [&](Time::duration at, int board) {
-        ASSERT_TRUE(writer.write({.arrival = Time(100s) + at, .bytes = scan(0, {}, board)}));
+        ASSERT_TRUE(writer.write(Time(100s) + at, scan(0, {}, board)));
     };
     const auto comes = [&window](const std::string& text) {
         return QTest::qWaitFor([&] { return text_of(window).contains(text); });

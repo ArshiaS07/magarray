@@ -1,8 +1,8 @@
 // Captures from real boards, from the file to the scans.
 
 #include <magarray/monitor.hpp>
-#include <magarray/raw_file.hpp>
 #include <magarray/scans.hpp>
+#include <pl_record.hpp>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -29,7 +29,7 @@ struct Capture {
 };
 
 Capture decode(const std::string& name) {
-    auto file = RawFileReader::open(std::string(MAGARRAY_TESTDATA) + "/" + name);
+    auto file = pl::record::Reader::open(std::string(MAGARRAY_TESTDATA) + "/" + name);
     EXPECT_TRUE(file) << file.error();
     ScanDecoder decoder;
     Capture capture;

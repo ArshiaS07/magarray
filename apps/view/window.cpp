@@ -257,7 +257,7 @@ void Window::set_recording(Player player, const QString& path) {
 }
 
 void Window::show_recording(const QString& path) {
-    const RawFileReader& recording = player_.recording().file();
+    const pl::record::Reader& recording = player_.recording().file();
     const auto started = std::chrono::floor<std::chrono::seconds>(recording.started_at());
     const QFileInfo file(path);
     title_->setText(QString("<b style='font-size:large'>%1</b> &nbsp; started %2 &nbsp; %3")
