@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <ratio>
+#include <span>
 #include <vector>
 
 namespace magarray {
@@ -75,8 +76,9 @@ struct LineReport {
 /// Takes a stream in pieces of any size, from any number of boards.
 class ScanDecoder {
 public:
-    /// The scans that this chunk completes, in the order of the stream.
-    std::vector<Scan> decode(const Chunk& chunk);
+    /// The scans that these bytes complete, in the order of the stream. `arrival` is the time at
+    /// which all of the bytes were there.
+    std::vector<Scan> decode(Time arrival, std::span<const std::byte> bytes);
 
     LineReport report() const;
 

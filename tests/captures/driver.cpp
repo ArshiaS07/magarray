@@ -34,7 +34,7 @@ Capture decode(const std::string& name) {
     ScanDecoder decoder;
     Capture capture;
     while (const auto chunk = file->next()) {
-        for (const Scan& scan : decoder.decode(*chunk)) {
+        for (const Scan& scan : decoder.decode(chunk->arrival, chunk->bytes)) {
             capture.scans.push_back(scan);
         }
     }

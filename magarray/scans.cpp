@@ -46,15 +46,15 @@ std::optional<Scan> read_scan(const Frame& frame) {
 
 }  // namespace
 
-std::vector<Scan> ScanDecoder::decode(const Chunk& chunk) {
-    report_.bytes += chunk.bytes.size();
+std::vector<Scan> ScanDecoder::decode(Time arrival, std::span<const std::byte> bytes) {
+    report_.bytes += bytes.size();
     std::vector<Scan> scans;
-    for (const Frame& frame : parser_.parse(chunk.bytes)) {
+    for (const Frame& frame : parser_.parse(bytes)) {
         if (frame.type != kScanType) {
             ++report_.other_messages;
         } else if (auto scan = read_scan(frame)) {
             ++report_.scans;
-            scan->arrival = chunk.arrival;
+            scan->arrival = arrival;
             compare_with_last(*scan);
             scans.push_back(*scan);
         } else {

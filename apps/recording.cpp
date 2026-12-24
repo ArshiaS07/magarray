@@ -15,7 +15,7 @@ bool Recording::update() {
     bool something = false;
     while (const auto chunk = file_.next()) {
         something = true;
-        for (const magarray::Scan& scan : decoder_.decode(*chunk)) {
+        for (const magarray::Scan& scan : decoder_.decode(chunk->arrival, chunk->bytes)) {
             boards_[scan.board].push_back(scan);
         }
     }

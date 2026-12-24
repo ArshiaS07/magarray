@@ -136,7 +136,7 @@ if (!file) {
 }
 magarray::ScanDecoder decoder;
 while (const auto chunk = file->next()) {
-    for (const magarray::Scan& scan : decoder.decode(*chunk)) {
+    for (const magarray::Scan& scan : decoder.decode(chunk->arrival, chunk->bytes)) {
         // scan.time, scan.readings[sensor][axis], scan.updated[sensor]
     }
 }

@@ -33,7 +33,7 @@ Readings some_readings() {
 
 /// Decodes everything in one chunk.
 std::vector<Scan> decode(ScanDecoder& decoder, const Bytes& stream) {
-    return decoder.decode({.arrival = Time(1s), .bytes = stream});
+    return decoder.decode(Time(1s), stream);
 }
 
 TEST(AmbiguousCount, IsTheFirstThatTheOverflowReaches) {
@@ -79,9 +79,8 @@ TEST(ScanDecoder, AScanArrivesWithItsLastByte) {
     const Bytes stream = scan(0, some_readings());
     const auto middle = stream.begin() + 100;
     ScanDecoder decoder;
-    EXPECT_THAT(decoder.decode({.arrival = Time(1s), .bytes = {stream.begin(), middle}}),
-                IsEmpty());
-    const auto scans = decoder.decode({.arrival = Time(2s), .bytes = {middle, stream.end()}});
+    EXPECT_THAT(decoder.decode(Time(1s), {stream.begin(), middle}), IsEmpty());
+    const auto scans = decoder.decode(Time(2s), {middle, stream.end()});
     ASSERT_THAT(scans, SizeIs(1));
     EXPECT_EQ(scans[0].arrival, Time(2s));
 }
