@@ -9,7 +9,8 @@ the bytes or measured, and names its evidence:
   with a magnet held over it.
 - **[B]** two captures from the bench, one of them of a second board: `testdata/board1-channel2.bsr` and
   `testdata/lost-link.bsr`.
-- **[DS]** the data sheet of the sensors, ST LIS3MDL, DS9463 rev 7. **[AN]** its application note AN4602.
+- **[DS]** the data sheet of the sensors, ST LIS3MDL, DS9463 rev 7. **[AN]** its application note AN4602 rev 1. Where to
+  find them: [vendor/README.md](vendor/README.md).
 
 ## The line
 
