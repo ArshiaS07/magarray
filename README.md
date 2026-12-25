@@ -38,6 +38,9 @@ all recordings so far were made with both off.
 The line on the screen shows the rate. One board sends 19.6 kB/s. A few hundred bytes per second are only the noise of
 an open line: the board has no power, or a wire is loose.
 
+This adapter does not report damaged bytes, so the recorder has nothing to say about them, not even at a wrong baud
+rate. `magarray-info` counts the messages with a wrong checksum.
+
 If the recorder ends at once with `Input/output error`, the adapter does not answer the computer. Unplug it and plug it
 in again, or run `usbreset 10c4:ea60` (package usbutils), which does the same.
 

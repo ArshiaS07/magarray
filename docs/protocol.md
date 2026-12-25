@@ -5,8 +5,8 @@ the bytes or measured, and names its evidence:
 
 - **[R]** recordings of one board beside a robot: 21, together 6.0 hours or 1.74 million scans, from 18 November to
   12 December 2026.
-- **[T]** tests with the same board alone, on 23 December 2026: at rest, turned by hand in the field of the room, and
-  with a magnet held over it.
+- **[T]** tests with the same board alone, on 23 and 25 December 2026: at rest, turned by hand in the field of the room,
+  with a magnet held over it, and with a wrong baud rate.
 - **[B]** two captures from the bench, one of them of a second board: `testdata/board1-channel2.bsr` and
   `testdata/lost-link.bsr`.
 - **[DS]** the data sheet of the sensors, ST LIS3MDL, DS9463 rev 7. **[AN]** its application note AN4602 rev 1. Where to
@@ -19,7 +19,15 @@ CP2102 USB adapter: 921600 baud, 8 data bits, no parity, 1 stop bit. Nothing is 
 are little-endian.
 
 A lost link looks like noise and not like silence: the open input gives some hundred bytes per second, most of them
-`FF`, `FE` and `FD` **[B]**.
+`FF`, `FE` and `FD` **[B]**. The adapter never reports a damaged byte: at half the baud rate 38,847 bytes came in 5 s,
+none of them in a valid message, and its counter of framing errors stayed at 0 **[T]**. Only the checksums show damage.
+
+The adapter is a full-speed device, which the USB asks once in a millisecond, so a scan has to wait for up to 1 ms. On
+an idle PC 48,000 scans were 0.67 ms late on average and 2.0 ms at most, measured from the earliest ones **[T]**. The
+wait is no chance: scans come every 12.5 ms, so those with even and with odd numbers wait half a millisecond
+differently, and because the clocks of board and USB differ by 7 ppm, the least wait goes through a sawtooth of 0.45 ms
+every 74 s. To find the rate of the board's clock from the arrivals takes a recording of some minutes. It was 9 ppm
+slow.
 
 ## Messages
 
