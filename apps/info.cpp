@@ -24,32 +24,7 @@ using namespace std::chrono_literals;
 
 namespace {
 
-constexpr std::string_view kUsage = "usage: magarray-info [--counts-per-gauss 8000] FILE.bsr";
 constexpr double kMicroteslaPerGauss = 100;
-
-struct Options {
-    std::string file;
-    double counts_per_gauss = kCountsPerGauss;
-};
-
-std::optional<Options> parse(std::span<char*> arguments) {
-    Options options;
-    for (std::size_t i = 1; i < arguments.size(); ++i) {
-        const std::string_view argument = arguments[i];
-        if (argument == "--counts-per-gauss" && i + 1 < arguments.size()) {
-            const auto number = positive_number(arguments[++i]);
-            if (!number) {
-                return std::nullopt;
-            }
-            options.counts_per_gauss = *number;
-        } else if (options.file.empty() && !argument.starts_with("--")) {
-            options.file = argument;
-        } else {
-            return std::nullopt;
-        }
-    }
-    return options.file.empty() ? std::nullopt : std::optional(options);
-}
 
 /// The scans in equal parts of up to 5 s, which is what the monitor wants.
 std::vector<std::span<const Scan>> parts_of(std::span<const Scan> scans) {
@@ -134,9 +109,9 @@ void print_board(int board, std::span<const Scan> scans, double microtesla_per_c
 }  // namespace
 
 int main(int argc, char** argv) {
-    const auto options = parse({argv, static_cast<std::size_t>(argc)});
+    const auto options = parse_options({argv, static_cast<std::size_t>(argc)});
     if (!options) {
-        std::println(stderr, "{}", kUsage);
+        std::println(stderr, "usage: magarray-info [--counts-per-gauss 8000] FILE.bsr");
         return 2;
     }
     auto recording = Recording::open(options->file);

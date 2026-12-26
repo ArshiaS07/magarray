@@ -1,15 +1,16 @@
-// What the programs share in reading their command line.
+// The command line that the programs without a window share: [--counts-per-gauss 8000] FILE.bsr
 #pragma once
 
-#include <charconv>
-#include <memory>
-#include <optional>
-#include <string_view>
+#include <magarray/scans.hpp>
 
-/// The number that `text` is, if it is one and greater than zero.
-inline std::optional<double> positive_number(std::string_view text) {
-    double number = 0;  // and still 0 if there is none in the text
-    const char* end = std::to_address(text.end());
-    const char* rest = std::from_chars(std::to_address(text.begin()), end, number).ptr;
-    return rest == end && number > 0 ? std::optional(number) : std::nullopt;
-}
+#include <optional>
+#include <span>
+#include <string>
+
+struct Options {
+    std::string file;
+    double counts_per_gauss = magarray::kCountsPerGauss;
+};
+
+/// `arguments` are those of main. Nothing if they are not as above.
+std::optional<Options> parse_options(std::span<char*> arguments);

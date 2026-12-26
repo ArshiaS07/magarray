@@ -1,4 +1,4 @@
-add_library(magarray_recording STATIC recording.cpp)
+add_library(magarray_recording STATIC arguments.cpp recording.cpp)
 target_link_libraries(magarray_recording
     PUBLIC magarray::decoder pl::record
     PRIVATE magarray_options)
