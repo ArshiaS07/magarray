@@ -3,7 +3,6 @@
 
 #include <magarray/frames.hpp>
 
-#include <algorithm>
 #include <array>
 #include <bitset>
 #include <chrono>
@@ -45,10 +44,18 @@ using Counts = std::array<std::int16_t, 3>;
 /// higher, with the other sign.
 constexpr int kAmbiguousCount = 65536 - 32768 * 8000 / 6842;
 
-/// A reading with such a number says no more than that the field is stronger than 3.4 gauss.
+/// The axes x, y, z with such a number, which says no more than that the field is stronger than
+/// 3.4 gauss.
+constexpr std::bitset<3> ambiguous_axes(const Counts& reading) {
+    std::bitset<3> axes;
+    for (std::size_t axis = 0; axis < reading.size(); ++axis) {
+        axes[axis] = reading[axis] >= kAmbiguousCount || reading[axis] <= -kAmbiguousCount;
+    }
+    return axes;
+}
+
 constexpr bool is_ambiguous(const Counts& reading) {
-    return std::ranges::any_of(
-        reading, [](int count) { return count >= kAmbiguousCount || count <= -kAmbiguousCount; });
+    return ambiguous_axes(reading).any();
 }
 
 /// The 25 readings that a board sends together.
@@ -63,6 +70,16 @@ struct Scan {
     std::array<Counts, kSensors> readings;
     std::bitset<kSensors> updated;  ///< the readings that differ from those in the scan before
 };
+
+/// What a reading is. Only the scans around it can tell.
+enum class ReadingKind : std::uint8_t {
+    repeated,  ///< the one of the scan before, sent again
+    torn,      ///< partly of the scan before, partly new. The next scan has the new one whole
+    whole,     ///< a new measurement
+};
+
+/// `before` and `after` are what the same sensor has in the scans next to that of `reading`.
+ReadingKind kind_of(const Counts& before, const Counts& reading, const Counts& after);
 
 /// What came over the line, and what of it was of no use.
 struct LineReport {

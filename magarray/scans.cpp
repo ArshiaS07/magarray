@@ -46,6 +46,20 @@ std::optional<Scan> read_scan(const Frame& frame) {
 
 }  // namespace
 
+/// The board reads x, y, z in this order. A measurement that becomes ready in between leaves an old
+/// x beside a new z, and in the next scan a new x beside the same z. y is new in one of the two.
+ReadingKind kind_of(const Counts& before, const Counts& reading, const Counts& after) {
+    if (reading == before) {
+        return ReadingKind::repeated;
+    }
+    const bool x_is_old = reading[0] == before[0];
+    const bool z_was_new = after[2] == reading[2];
+    const bool y_changed_once = reading[1] == before[1] || after[1] == reading[1];
+    const bool is_completed = after != reading;
+    return x_is_old && z_was_new && y_changed_once && is_completed ? ReadingKind::torn
+                                                                   : ReadingKind::whole;
+}
+
 std::vector<Scan> ScanDecoder::decode(Time arrival, std::span<const std::byte> bytes) {
     report_.bytes += bytes.size();
     std::vector<Scan> scans;

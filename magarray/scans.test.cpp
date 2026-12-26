@@ -54,6 +54,42 @@ TEST(AmbiguousCount, SpoilsTheWholeReading) {
     EXPECT_FALSE(is_ambiguous({kLimit - 1, 1 - kLimit, 0}));
 }
 
+TEST(AmbiguousCount, IsFoundOnEachAxis) {
+    constexpr std::int16_t kLimit = kAmbiguousCount;
+    EXPECT_EQ(ambiguous_axes({kLimit, 0, 0}), 0b001);
+    EXPECT_EQ(ambiguous_axes({0, -kLimit, 0}), 0b010);
+    EXPECT_EQ(ambiguous_axes({0, 1 - kLimit, kLimit}), 0b100);
+}
+
+TEST(ReadingKind, IsRepeatedIfNothingChanged) {
+    EXPECT_EQ(kind_of({1, 2, 3}, {1, 2, 3}, {1, 2, 3}), ReadingKind::repeated);
+    EXPECT_EQ(kind_of({1, 2, 3}, {1, 2, 3}, {4, 5, 6}), ReadingKind::repeated);
+}
+
+TEST(ReadingKind, IsTornIfTheNextScanCompletesIt) {
+    EXPECT_EQ(kind_of({1, 2, 3}, {1, 2, 6}, {4, 5, 6}), ReadingKind::torn) << "only z is new";
+    EXPECT_EQ(kind_of({1, 2, 3}, {1, 5, 6}, {4, 5, 6}), ReadingKind::torn) << "y and z are new";
+    EXPECT_EQ(kind_of({1, 2, 3}, {1, 2, 6}, {4, 2, 6}), ReadingKind::torn) << "y stays by chance";
+}
+
+TEST(ReadingKind, IsWholeIfItChangedAndStays) {
+    EXPECT_EQ(kind_of({1, 2, 3}, {4, 5, 6}, {4, 5, 6}), ReadingKind::whole);
+    EXPECT_EQ(kind_of({1, 2, 3}, {1, 5, 6}, {1, 5, 6}), ReadingKind::whole) << "x stays by chance";
+    EXPECT_EQ(kind_of({1, 2, 3}, {1, 2, 6}, {1, 2, 6}), ReadingKind::whole) << "x and y do";
+}
+
+TEST(ReadingKind, IsWholeIfTheNextScanHasAnother) {
+    EXPECT_EQ(kind_of({1, 2, 3}, {4, 5, 6}, {7, 8, 9}), ReadingKind::whole);
+    EXPECT_EQ(kind_of({1, 2, 3}, {4, 5, 6}, {7, 8, 6}), ReadingKind::whole) << "z stays by chance";
+    EXPECT_EQ(kind_of({1, 2, 3}, {1, 5, 6}, {7, 8, 9}), ReadingKind::whole) << "x stays by chance";
+}
+
+TEST(ReadingKind, IsWholeIfAnAxisIsNewTwice) {
+    EXPECT_EQ(kind_of({1, 2, 3}, {4, 5, 6}, {7, 5, 6}), ReadingKind::whole) << "x";
+    EXPECT_EQ(kind_of({1, 2, 3}, {1, 5, 6}, {7, 8, 6}), ReadingKind::whole) << "y";
+    EXPECT_EQ(kind_of({1, 2, 3}, {1, 2, 6}, {4, 5, 9}), ReadingKind::whole) << "z";
+}
+
 TEST(ScanDecoder, ReadsEveryNumberOfAScan) {
     ScanDecoder decoder;
     const Readings readings = some_readings();
