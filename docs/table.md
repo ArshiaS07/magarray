@@ -27,6 +27,7 @@ The board sends most readings twice, and a few torn in two, see [protocol.md](pr
 left out and counted. The counts go to the screen, a name and a value in each line:
 
 ```
+started: 2026-12-07 15:22:30 UTC
 scans: 60276
 lost scans: 0
 damaged messages: 0

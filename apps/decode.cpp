@@ -21,6 +21,8 @@ using Seconds = std::chrono::duration<double>;
 /// Lines of a name and a value, which are also YAML.
 void print_report(Recording& recording, const Tally& tally) {
     const LineReport line = recording.report();
+    std::println(stderr, "started: {:%F %T} UTC",
+                 std::chrono::floor<std::chrono::seconds>(recording.file().started_at()));
     std::println(stderr, "scans: {}", line.scans);
     std::println(stderr, "lost scans: {}", line.lost_scans);
     std::println(stderr, "damaged messages: {}",

@@ -35,7 +35,7 @@ if(MAGARRAY_BUILD_TESTS)
     magarray_info_test(RefusesAnUnknownOption "usage:" --speed file.bsr)
 
     magarray_decode_test(SaysWhatIsInTheTable
-        "scans: 191.*lost scans: 0.*damaged messages: 0.*rows: [0-9]+.*repeated: [0-9]+.*torn: [0-9]+"
+        "started: 20[-0-9]+ [:0-9]+ UTC.*scans: 191.*lost scans: 0.*damaged messages: 0.*rows: [0-9]+.*repeated: [0-9]+.*torn: [0-9]+"
         ${captures}/board1-channel2.bsr)
     magarray_decode_test(MarksWhatIsClipped "clipped: [1-9]" ${captures}/overflow.bsr)
     magarray_decode_test(SaysThatNoBoardIsThere "no scan in" ${captures}/lost-link.bsr)
