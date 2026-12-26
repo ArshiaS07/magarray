@@ -4,6 +4,7 @@ Reads what a board of 25 magnetometers sends (5 × 5 ST LIS3MDL, 80 scans per se
 
 - `magarray-view` shows a recording in a window, also while it is being made.
 - `magarray-info` tells in text what is in a recording and how each sensor did.
+- `magarray-decode` writes a recording as a table with a row for each measurement, in tesla.
 - The library turns the bytes into scans, for other programs.
 
 ![The window while a magnet comes down on the middle of the board](docs/magarray-view.png)
@@ -97,7 +98,7 @@ sensor  readings   noise at rest [uT]   largest
 ...
 ```
 
-The scale is 8000 counts per gauss. In both programs, `--counts-per-gauss N` takes another one.
+The scale is 8000 counts per gauss. In all programs, `--counts-per-gauss N` takes another one.
 
 ### Sensors that do not work
 
@@ -111,6 +112,21 @@ Both programs judge every sensor over 5 s, and call it
 
 Noise is only judged while the field does not change, and best in a recording at rest: a slowly moving magnet can make a
 good sensor look noisy in some parts.
+
+## Get the measurements
+
+```
+$ magarray-decode board.bsr > board.csv
+scans: 60276
+lost scans: 0
+damaged messages: 0
+rows: 751171
+clipped: 0
+repeated: 754751
+torn: 978
+```
+
+The table goes to the file, and what is not in it to the screen. [docs/table.md](docs/table.md) describes both.
 
 ## Use the library
 
@@ -147,6 +163,7 @@ calibration or positions.
 
 - [docs/protocol.md](docs/protocol.md): what the boards send, with its scale, range and noise, where the sensors are, and
   how each of these is known.
+- [docs/table.md](docs/table.md): the columns that `magarray-decode` writes.
 - [format.md of pl-record](https://github.com/ArshiaS07/pl-record/blob/main/docs/format.md): the layout of a recording.
 
 ## Develop
