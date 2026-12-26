@@ -31,10 +31,10 @@ started: 2026-12-07 15:22:30 UTC
 scans: 60276
 lost scans: 0
 damaged messages: 0
-rows: 751171
+rows: 751162
 clipped: 0
 repeated: 754751
-torn: 978
+torn: 987
 ```
 
 `rows`, `repeated` and `torn` together are 25 for each scan. All readings of the first scan count as repeated, because

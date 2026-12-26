@@ -121,10 +121,10 @@ started: 2026-12-07 15:22:30 UTC
 scans: 60276
 lost scans: 0
 damaged messages: 0
-rows: 751171
+rows: 751162
 clipped: 0
 repeated: 754751
-torn: 978
+torn: 987
 ```
 
 The table goes to the file, and what is not in it to the screen. [docs/table.md](docs/table.md) describes both.
